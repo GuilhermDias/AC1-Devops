@@ -1,8 +1,10 @@
 package org.example.ac1devops.competencias.internal;
 
 import io.micrometer.core.instrument.Metrics;
+import io.micrometer.core.instrument.Timer;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.concurrent.TimeUnit;
 import org.example.ac1devops.competencias.api.AvaliacaoRequestDTO;
 import org.example.ac1devops.competencias.api.CompetenciaDTO;
 import org.example.ac1devops.competencias.api.CompetenciaNotFoundException;
@@ -44,14 +46,27 @@ public class CompetenciaService implements CompetenciasApi {
         Avaliacao avaliacao = new Avaliacao(colaborador.xpTotal(), request.anosExperiencia().intValueExact(),
                 new Notas(notas.tecnica().intValueExact(), notas.comunicacao().intValueExact(),
                         notas.colaboracao().intValueExact(), notas.autonomia().intValueExact()));
+        long inicio = System.nanoTime();
         Classificacao classificacao = classificacaoService.classificar(avaliacao);
-        // ml_classifications_total{outcome}: a taxa de fallback mostra quanto o servico de ML esteve fora.
-        Metrics.counter("ml.classifications", "outcome", classificacao.degraded() ? "fallback" : "ml").increment();
+        classificacaoTimer(classificacao.degraded() ? "fallback" : "ml")
+                .record(System.nanoTime() - inicio, TimeUnit.NANOSECONDS);
         Notas valores = avaliacao.notas();
         return toDTO(avaliacoes.save(new AvaliacaoEntity(colaborador.id(), avaliacao.xpTotal(),
                 avaliacao.anosExperiencia(), valores.tecnica(), valores.comunicacao(), valores.colaboracao(),
                 valores.autonomia(), classificacao.nivel(), classificacao.confianca(),
                 classificacao.modelVersion(), classificacao.degraded(), agora())));
+    }
+
+    /**
+     * {@code competencia_classificacao_seconds{outcome}}: so a etapa de classificacao, para separar o tempo do
+     * ML do tempo de banco no p95 do RNF01. O {@code _count} por {@code outcome} da a taxa de fallback.
+     */
+    private static Timer classificacaoTimer(String outcome) {
+        return Timer.builder("competencia.classificacao")
+                .description("Tempo para classificar uma avaliacao (modelo ou regra de referencia)")
+                .tag("outcome", outcome)
+                .publishPercentileHistogram()
+                .register(Metrics.globalRegistry);
     }
 
     /** Microssegundos, a precisao do Postgres: o POST e o GET seguintes devolvem o mesmo instante. */

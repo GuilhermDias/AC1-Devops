@@ -71,8 +71,8 @@ class CompetenciaServiceTest {
         }), avaliacoes);
     }
 
-    private double classificacoes(String outcome) {
-        return registry.counter("ml.classifications", "outcome", outcome).count();
+    private long classificacoes(String outcome) {
+        return registry.get("competencia.classificacao").tag("outcome", outcome).timer().count();
     }
 
     @Test
