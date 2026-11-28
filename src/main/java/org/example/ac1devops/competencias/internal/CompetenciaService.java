@@ -1,0 +1,65 @@
+package org.example.ac1devops.competencias.internal;
+
+import io.micrometer.core.instrument.Metrics;
+import java.time.Instant;
+import org.example.ac1devops.competencias.api.AvaliacaoRequestDTO;
+import org.example.ac1devops.competencias.api.CompetenciaDTO;
+import org.example.ac1devops.competencias.api.CompetenciaNotFoundException;
+import org.example.ac1devops.competencias.api.CompetenciasApi;
+import org.example.ac1devops.competencias.api.NotasDTO;
+import org.example.ac1devops.competencias.internal.domain.Avaliacao;
+import org.example.ac1devops.competencias.internal.domain.Classificacao;
+import org.example.ac1devops.competencias.internal.domain.ClassificacaoService;
+import org.example.ac1devops.competencias.internal.domain.Notas;
+import org.example.ac1devops.competencias.internal.persistence.AvaliacaoEntity;
+import org.example.ac1devops.competencias.internal.persistence.AvaliacaoRepository;
+import org.example.ac1devops.progression.api.ColaboradorDTO;
+import org.example.ac1devops.progression.api.ColaboradoresApi;
+import org.springframework.stereotype.Service;
+
+/**
+ * Implementacao de {@link CompetenciasApi}: busca o colaborador pela API de cadastro, classifica com o
+ * {@code xpTotal} atual e guarda o resultado.
+ */
+@Service
+public class CompetenciaService implements CompetenciasApi {
+
+    private final ColaboradoresApi colaboradores;
+    private final ClassificacaoService classificacaoService;
+    private final AvaliacaoRepository avaliacoes;
+
+    public CompetenciaService(ColaboradoresApi colaboradores, ClassificacaoService classificacaoService,
+            AvaliacaoRepository avaliacoes) {
+        this.colaboradores = colaboradores;
+        this.classificacaoService = classificacaoService;
+        this.avaliacoes = avaliacoes;
+    }
+
+    @Override
+    public CompetenciaDTO avaliar(Long colaboradorId, AvaliacaoRequestDTO request) {
+        ColaboradorDTO colaborador = colaboradores.get(colaboradorId);
+        NotasDTO notas = request.notas();
+        Avaliacao avaliacao = new Avaliacao(colaborador.xpTotal(), request.anosExperiencia(), new Notas(
+                notas.tecnica(), notas.comunicacao(), notas.colaboracao(), notas.autonomia()));
+        Classificacao classificacao = classificacaoService.classificar(avaliacao);
+        // ml_classifications_total{outcome}: a taxa de fallback mostra quanto o servico de ML esteve fora.
+        Metrics.counter("ml.classifications", "outcome", classificacao.degraded() ? "fallback" : "ml").increment();
+        return toDTO(avaliacoes.save(new AvaliacaoEntity(colaborador.id(), avaliacao.xpTotal(),
+                avaliacao.anosExperiencia(), notas.tecnica(), notas.comunicacao(), notas.colaboracao(),
+                notas.autonomia(), classificacao.nivel(), classificacao.confianca(),
+                classificacao.modelVersion(), classificacao.degraded(), Instant.now())));
+    }
+
+    @Override
+    public CompetenciaDTO consultar(Long colaboradorId) {
+        Long id = colaboradores.get(colaboradorId).id();
+        return avaliacoes.findFirstByColaboradorIdOrderByIdDesc(id)
+                .map(CompetenciaService::toDTO)
+                .orElseThrow(() -> new CompetenciaNotFoundException(id));
+    }
+
+    private static CompetenciaDTO toDTO(AvaliacaoEntity entity) {
+        return new CompetenciaDTO(entity.getColaboradorId(), entity.getNivel(), entity.getConfianca(),
+                entity.getModelVersion(), entity.isDegraded(), entity.getAvaliadoEm());
+    }
+}

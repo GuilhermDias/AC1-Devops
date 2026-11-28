@@ -29,7 +29,7 @@ class ModularArchitectureTest {
 
     static final List<String> MODULES = List.of(
             "progression", "ranking", "conquistas", "recomendacao", "cursos", "notificacoes", "iot",
-            "recomendacaorag");
+            "recomendacaorag", "competencias");
 
     private static String module(String name) {
         return ROOT + "." + name + "..";
@@ -100,6 +100,8 @@ class ModularArchitectureTest {
             .layer("IotInternal").definedBy(internal("iot"))
             .layer("RecomendacaoRagApi").definedBy(api("recomendacaorag"))
             .layer("RecomendacaoRagInternal").definedBy(internal("recomendacaorag"))
+            .layer("CompetenciasApi").definedBy(api("competencias"))
+            .layer("CompetenciasInternal").definedBy(internal("competencias"))
             .layer("Config").definedBy(ROOT + ".config..")
             .whereLayer("Web").mayNotBeAccessedByAnyLayer()
             .whereLayer("Config").mayNotBeAccessedByAnyLayer()
@@ -111,10 +113,11 @@ class ModularArchitectureTest {
             .whereLayer("NotificacoesInternal").mayNotBeAccessedByAnyLayer()
             .whereLayer("IotInternal").mayNotBeAccessedByAnyLayer()
             .whereLayer("RecomendacaoRagInternal").mayNotBeAccessedByAnyLayer()
+            .whereLayer("CompetenciasInternal").mayNotBeAccessedByAnyLayer()
             .whereLayer("ProgressionApi").mayOnlyBeAccessedByLayers(
                     "Web", "ProgressionInternal", "RankingApi", "RankingInternal", "ConquistasInternal",
                     "RecomendacaoInternal", "CursosApi", "CursosInternal", "NotificacoesInternal",
-                    "IotInternal", "RecomendacaoRagInternal")
+                    "IotInternal", "RecomendacaoRagInternal", "CompetenciasInternal")
             .whereLayer("RankingApi").mayOnlyBeAccessedByLayers("Web", "RankingInternal")
             .whereLayer("ConquistasApi").mayOnlyBeAccessedByLayers("Web", "ConquistasInternal")
             .whereLayer("RecomendacaoApi").mayOnlyBeAccessedByLayers(
@@ -123,7 +126,8 @@ class ModularArchitectureTest {
                     "Web", "CursosInternal", "NotificacoesInternal", "IotInternal", "RecomendacaoRagInternal")
             .whereLayer("NotificacoesApi").mayOnlyBeAccessedByLayers("Web", "NotificacoesInternal")
             .whereLayer("IotApi").mayOnlyBeAccessedByLayers("Web", "IotInternal")
-            .whereLayer("RecomendacaoRagApi").mayOnlyBeAccessedByLayers("Web", "RecomendacaoRagInternal");
+            .whereLayer("RecomendacaoRagApi").mayOnlyBeAccessedByLayers("Web", "RecomendacaoRagInternal")
+            .whereLayer("CompetenciasApi").mayOnlyBeAccessedByLayers("Web", "CompetenciasInternal");
 
     @ArchTest
     static final ArchRule progressionNaoConheceOutrosModulos = noClasses()
