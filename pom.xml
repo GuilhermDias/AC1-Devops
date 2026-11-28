@@ -28,7 +28,20 @@
     </scm>
     <properties>
         <java.version>21</java.version>
+        <!-- 2.0.x e a linha que suporta o Spring Boot 4.1.x; a 2.1.x ja e compilada contra o 4.2. -->
+        <spring-ai.version>2.0.3</spring-ai.version>
     </properties>
+    <dependencyManagement>
+        <dependencies>
+            <dependency>
+                <groupId>org.springframework.ai</groupId>
+                <artifactId>spring-ai-bom</artifactId>
+                <version>${spring-ai.version}</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
+        </dependencies>
+    </dependencyManagement>
     <dependencies>
         <dependency>
             <groupId>org.springdoc</groupId>
@@ -64,6 +77,23 @@
             <groupId>io.github.resilience4j</groupId>
             <artifactId>resilience4j-circuitbreaker</artifactId>
             <version>2.4.0</version>
+        </dependency>
+
+        <!-- Limita quantas chamadas simultaneas ao Ollama podem ocupar threads e conexoes do Core (ADR-009). -->
+        <dependency>
+            <groupId>io.github.resilience4j</groupId>
+            <artifactId>resilience4j-bulkhead</artifactId>
+            <version>2.4.0</version>
+        </dependency>
+
+        <!-- RAG (ADR-009): chat e embeddings pelo Ollama, vetores no PostgreSQL com pgvector. -->
+        <dependency>
+            <groupId>org.springframework.ai</groupId>
+            <artifactId>spring-ai-starter-model-ollama</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.ai</groupId>
+            <artifactId>spring-ai-starter-vector-store-pgvector</artifactId>
         </dependency>
 
         <!-- Cliente MQTT do gateway de dispositivos (ADR-005). Direto, sem Spring Integration: e um unico
@@ -141,6 +171,29 @@
             <plugin>
                 <groupId>org.springframework.boot</groupId>
                 <artifactId>spring-boot-maven-plugin</artifactId>
+            </plugin>
+            <!-- Documentos institucionais do RAG dentro do jar, em classpath:institucionais/. -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-resources-plugin</artifactId>
+                <executions>
+                    <execution>
+                        <id>documentos-institucionais</id>
+                        <phase>process-resources</phase>
+                        <goals>
+                            <goal>copy-resources</goal>
+                        </goals>
+                        <configuration>
+                            <outputDirectory>${project.build.outputDirectory}/institucionais</outputDirectory>
+                            <resources>
+                                <resource>
+                                    <directory>docs/institucionais</directory>
+                                    <filtering>false</filtering>
+                                </resource>
+                            </resources>
+                        </configuration>
+                    </execution>
+                </executions>
             </plugin>
             <plugin>
                 <groupId>org.jacoco</groupId>

@@ -76,6 +76,8 @@ services:
       SPRING_PROFILES_ACTIVE: postgres
       IA_SERVICE_URL: http://ia-service:8000
       MQTT_URL: tcp://mosquitto:1883
+      # Sem depends_on do Ollama de proposito: sem ele, o RAG responde no modo degradado (ADR-009).
+      OLLAMA_BASE_URL: http://ollama:11434
     ports:
       - "8080:8080"
     healthcheck:
@@ -159,7 +161,7 @@ services:
 
   # ---------------------------------------------------------------------------
   # Ollama: LLM e embeddings locais. Baixa os modelos em segundo plano na primeira subida e so
-  # fica healthy com os dois no volume. Sem porta no host: so os microservicos o usam.
+  # fica healthy com os dois no volume. Sem porta no host: so o Core e os microservicos o usam.
   # ---------------------------------------------------------------------------
   ollama:
     image: ollama/ollama:0.40.19

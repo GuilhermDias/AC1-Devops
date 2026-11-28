@@ -10,4 +10,5 @@ labs
 services
 gateway
 observabilidade
-docs
+docs/*
+!docs/institucionais

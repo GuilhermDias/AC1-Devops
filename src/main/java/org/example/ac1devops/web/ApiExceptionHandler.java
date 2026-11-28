@@ -11,6 +11,7 @@ import org.example.ac1devops.progression.api.EmailAlreadyUsedException;
 import org.example.ac1devops.progression.api.StudentNotFoundException;
 import org.example.ac1devops.progression.api.StudentUpdateConflictException;
 import org.example.ac1devops.ranking.api.InvalidRankingQueryException;
+import org.example.ac1devops.recomendacaorag.api.IngestaoIndisponivelException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.validation.FieldError;
@@ -58,6 +59,11 @@ public class ApiExceptionHandler {
 
     private static ResponseEntity<ValidationErrorDTO> invalid(Map<String, String> errors) {
         return ResponseEntity.badRequest().body(new ValidationErrorDTO("Dados invalidos", errors));
+    }
+
+    @ExceptionHandler(IngestaoIndisponivelException.class)
+    public ResponseEntity<ErrorDTO> handleIngestionUnavailable(IngestaoIndisponivelException exception) {
+        return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body(new ErrorDTO(exception.getMessage()));
     }
 
     @ExceptionHandler(InvalidRankingQueryException.class)
