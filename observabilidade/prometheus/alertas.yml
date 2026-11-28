@@ -37,6 +37,24 @@ groups:
         annotations:
           summary: Mais de 100 eventos pendentes por 5 minutos
 
+      - alert: ClassificacaoP95AcimaDaMeta
+        # RNF01: 95% das classificacoes de competencia em ate 2 s, com 300 usuarios simultaneos.
+        expr: histogram_quantile(0.95, sum by (le) (rate(http_server_requests_seconds_bucket{uri="/colaboradores/{id}/avaliacoes"}[1m]))) > 2
+        for: 1m
+        labels:
+          asr: RNF01
+        annotations:
+          summary: p95 da classificacao de competencia acima de 2 s
+
+      - alert: ClassificacaoEmModoDegradado
+        # RF02: o nivel continua saindo, mas pela regra de referencia, sem o modelo de ML.
+        expr: sum(rate(competencia_classificacao_seconds_count{outcome="fallback"}[1m])) / sum(rate(competencia_classificacao_seconds_count[1m])) > 0.5
+        for: 30s
+        labels:
+          asr: RNF01
+        annotations:
+          summary: Mais da metade das classificacoes pela regra de referencia (servico de ML fora do ar)
+
       - alert: CoreForaDoAr
         expr: up{job="core"} == 0
         for: 30s
