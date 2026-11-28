@@ -160,7 +160,7 @@ public class StudentService implements StudentProgressionApi {
      * mesma sequencia de eventos que ja estao na entity.
      */
     private Student toDomain(StudentEntity entity) {
-        Student student = new Student(entity.getName());
+        Student student = new Student(entity.getName(), entity.getEmail(), entity.getCargo(), entity.getArea());
         if (entity.getXpTotal() > 0) {
             student.receiveXp("RECONSTRUCAO_ESTADO", entity.getXpTotal());
         }

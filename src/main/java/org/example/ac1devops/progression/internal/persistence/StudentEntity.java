@@ -11,6 +11,7 @@ import jakarta.persistence.Id;
 import jakarta.persistence.Index;
 import jakarta.persistence.OneToMany;
 import jakarta.persistence.Table;
+import jakarta.persistence.UniqueConstraint;
 import jakarta.persistence.Version;
 import java.util.ArrayList;
 import java.util.List;
@@ -30,10 +31,14 @@ import org.example.ac1devops.progression.api.Level;
  * <p>{@code version} faz o bloqueio otimista: uma gravacao baseada em estado desatualizado falha em
  * vez de sobrescrever o XP de outra requisicao. O {@code default 0} permite que o
  * {@code ddl-auto=update} adicione a coluna em uma tabela que ja tem linhas.
+ *
+ * <p>{@code email}, {@code cargo} e {@code area} sao opcionais no banco porque {@code /students} cria o
+ * registro so com o nome (RPC4). A restricao unica do e-mail aceita varios nulos.
  */
 @Entity
 @Table(name = "students",
-        indexes = @Index(name = "idx_students_xp_total", columnList = "xp_total DESC, id ASC"))
+        indexes = @Index(name = "idx_students_xp_total", columnList = "xp_total DESC, id ASC"),
+        uniqueConstraints = @UniqueConstraint(name = "uk_students_email", columnNames = "email"))
 public class StudentEntity {
 
     @Id
@@ -46,6 +51,15 @@ public class StudentEntity {
 
     @Column(name = "name", nullable = false)
     private String name;
+
+    @Column(name = "email", length = 254)
+    private String email;
+
+    @Column(name = "cargo", length = 100)
+    private String cargo;
+
+    @Column(name = "area", length = 100)
+    private String area;
 
     @Column(name = "xp_total", nullable = false)
     private int xpTotal;
@@ -66,12 +80,31 @@ public class StudentEntity {
         this.level = Level.BRONZE;
     }
 
+    public StudentEntity(String name, String email, String cargo, String area) {
+        this(name);
+        this.email = email;
+        this.cargo = cargo;
+        this.area = area;
+    }
+
     public Long getId() {
         return id;
     }
 
     public String getName() {
         return name;
+    }
+
+    public String getEmail() {
+        return email;
+    }
+
+    public String getCargo() {
+        return cargo;
+    }
+
+    public String getArea() {
+        return area;
     }
 
     public int getXpTotal() {

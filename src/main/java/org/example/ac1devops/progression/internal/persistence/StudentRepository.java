@@ -10,6 +10,8 @@ import org.springframework.data.repository.query.Param;
 
 public interface StudentRepository extends JpaRepository<StudentEntity, Long> {
 
+    boolean existsByEmail(String email);
+
     /**
      * Alunos ordenados por XP (maior primeiro; empate pelo id, quem chegou antes fica na frente).
      * Ordenacao e paginacao acontecem no banco, apoiadas pelo indice {@code idx_students_xp_total};
