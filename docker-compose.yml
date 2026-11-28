@@ -1,17 +1,22 @@
+# Sobe com: docker compose up --build
+# Credenciais em .env.example (valores de desenvolvimento) e, se existir, .env por cima.
+x-env: &env
+  env_file:
+    - path: .env.example
+    - path: .env
+      required: false
+
 services:
   # ---------------------------------------------------------------------------
-  # Banco de dados: Postgres em container, com volume nomeado para os dados
+  # Banco de dados: Postgres 16 com a extensao pgvector disponivel, em container, com volume nomeado para os dados
   # sobreviverem a um 'docker compose down'.
   # ---------------------------------------------------------------------------
   postgres:
-    image: postgres:16
+    <<: *env
+    image: pgvector/pgvector:pg16
     container_name: ac1devops-postgres
     hostname: postgres
     restart: always
-    environment:
-      POSTGRES_DB: ac1devops_db
-      POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: postgres
     ports:
       # 5433 no host: a 5432 pode estar ocupada por um PostgreSQL local.
       - "5433:5432"
@@ -19,7 +24,7 @@ services:
       - postgres_data:/var/lib/postgresql/data
     # A app so sobe depois que o banco responde de fato (nao basta o container existir).
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres -d ac1devops_db"]
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
       interval: 10s
       timeout: 5s
       retries: 10
@@ -33,6 +38,7 @@ services:
   # pgAdmin: interface web para inspecionar as tabelas students / level_up_events.
   # ---------------------------------------------------------------------------
   pgadmin:
+    <<: *env
     image: dpage/pgadmin4:9
     container_name: ac1devops-pgadmin
     restart: always
@@ -40,13 +46,17 @@ services:
       postgres:
         condition: service_healthy
     environment:
-      PGADMIN_DEFAULT_EMAIL: admin@admin.com
-      PGADMIN_DEFAULT_PASSWORD: admin
       PGADMIN_CONFIG_SERVER_MODE: "False"
     ports:
       - "5050:80"
     volumes:
       - pgadmin_data:/var/lib/pgadmin
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://localhost:80/misc/ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 60s
     networks:
       - app_net
 
@@ -55,6 +65,7 @@ services:
   # O host do banco e 'postgres' (nome do servico na rede do compose), nao localhost.
   # ---------------------------------------------------------------------------
   app:
+    <<: *env
     build: .
     container_name: ac1devops-app
     restart: always
@@ -63,13 +74,16 @@ services:
         condition: service_healthy
     environment:
       SPRING_PROFILES_ACTIVE: postgres
-      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/ac1devops_db
-      SPRING_DATASOURCE_USERNAME: postgres
-      SPRING_DATASOURCE_PASSWORD: postgres
       IA_SERVICE_URL: http://ia-service:8000
       MQTT_URL: tcp://mosquitto:1883
     ports:
       - "8080:8080"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://localhost:8080/actuator/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 60s
     networks:
       - app_net
 
@@ -78,7 +92,7 @@ services:
   # tem depends_on dele de proposito: sem IA, o Core sobe e responde no modo degradado.
   # ---------------------------------------------------------------------------
   ia-service:
-    build: labs/desafio-3/ia-service
+    build: services/ia-service
     container_name: ac1devops-ia-service
     restart: unless-stopped
     ports:
@@ -87,12 +101,108 @@ services:
       - app_net
 
   # ---------------------------------------------------------------------------
+  # Servico de ML (Python). Sem porta no host: acesso pelo gateway, em /ml.
+  # ---------------------------------------------------------------------------
+  ml-service:
+    build: services/ml-service
+    container_name: ac1devops-ml-service
+    restart: unless-stopped
+    networks:
+      - app_net
+
+  # ---------------------------------------------------------------------------
+  # API Gateway (Spring Cloud Gateway). Sem depends_on de proposito: a queda de um destino
+  # nao impede o acesso aos demais.
+  # ---------------------------------------------------------------------------
+  gateway:
+    build: gateway
+    container_name: ac1devops-gateway
+    restart: unless-stopped
+    environment:
+      CORE_URL: http://app:8080
+      ML_SERVICE_URL: http://ml-service:8000
+      IA_SERVICE_URL: http://ia-service:8000
+    ports:
+      - "8081:8081"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://localhost:8081/actuator/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 60s
+    networks:
+      - app_net
+
+  # ---------------------------------------------------------------------------
+  # RabbitMQ: mensageria entre o Core e os microservicos, com painel em 15672.
+  # hostname fixo: o RabbitMQ guarda os dados sob o nome do no.
+  # ---------------------------------------------------------------------------
+  rabbitmq:
+    <<: *env
+    image: rabbitmq:3-management
+    container_name: ac1devops-rabbitmq
+    hostname: rabbitmq
+    restart: unless-stopped
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    volumes:
+      - rabbitmq_data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "check_port_connectivity"]
+      interval: 15s
+      timeout: 10s
+      retries: 10
+      start_period: 30s
+    networks:
+      - app_net
+
+  # ---------------------------------------------------------------------------
+  # Ollama: LLM e embeddings locais. Baixa os modelos em segundo plano na primeira subida e so
+  # fica healthy com os dois no volume. Sem porta no host: so os microservicos o usam.
+  # ---------------------------------------------------------------------------
+  ollama:
+    image: ollama/ollama:0.40.19
+    container_name: ac1devops-ollama
+    restart: unless-stopped
+    environment:
+      OLLAMA_LLM_MODEL: ${OLLAMA_LLM_MODEL:-llama3.2:1b}
+      OLLAMA_EMBED_MODEL: ${OLLAMA_EMBED_MODEL:-nomic-embed-text}
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        (
+          until ollama list >/dev/null 2>&1; do sleep 1; done
+          for model in "$$OLLAMA_LLM_MODEL" "$$OLLAMA_EMBED_MODEL"; do
+            until ollama show "$$model" >/dev/null 2>&1 || ollama pull "$$model" >/dev/null 2>&1; do
+              echo "Falha ao baixar $$model: nova tentativa em 10s"
+              sleep 10
+            done
+            echo "Modelo $$model disponivel"
+          done
+        ) &
+        exec ollama serve
+    volumes:
+      - ollama_data:/root/.ollama
+    healthcheck:
+      test: ["CMD-SHELL", "ollama show $$OLLAMA_LLM_MODEL >/dev/null && ollama show $$OLLAMA_EMBED_MODEL >/dev/null"]
+      interval: 15s
+      timeout: 10s
+      retries: 5
+      # Tempo para o download inicial (cerca de 1,6 GB).
+      start_period: 30m
+    networks:
+      - app_net
+
+  # ---------------------------------------------------------------------------
   # Broker MQTT dos dispositivos de laboratorio (ADR-005). A app nao tem depends_on dele
   # de proposito: sem broker, o Core sobe e tenta conectar periodicamente.
+  # Fora da subida padrao: docker compose --profile iot up --build
   # So em localhost: a configuracao do laboratorio nao tem autenticacao nem TLS.
   # ---------------------------------------------------------------------------
   mosquitto:
     image: eclipse-mosquitto:2.0
+    profiles: [iot]
     container_name: ac1devops-mosquitto
     restart: unless-stopped
     ports:
@@ -107,6 +217,8 @@ volumes:
   mosquitto_data:
   postgres_data:
   pgadmin_data:
+  rabbitmq_data:
+  ollama_data:
 
 networks:
   app_net:

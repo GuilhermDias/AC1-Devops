@@ -24,8 +24,11 @@ Tabela de faixas de XP:
 ## Stack
 
 - Java 21, Spring Boot 4.1.1 (Maven, artifactId `Grupo10_ATDD`)
-- Spring Data JPA + **PostgreSQL 16 em container Docker** (perfil padrão `postgres`)
-- Docker: build multi-stage da aplicação + `docker compose` com Postgres, pgAdmin e a API
+- Spring Data JPA + **PostgreSQL 16 (imagem com pgvector) em container Docker** (perfil padrão `postgres`)
+- API Gateway: Spring Cloud Gateway 5.0 (Spring Cloud 2025.1.5), projeto Maven separado em [`gateway/`](gateway/)
+- Serviços Python (FastAPI): [`services/ia-service`](services/ia-service/) e [`services/ml-service`](services/ml-service/)
+- RabbitMQ 3 e Ollama, disponíveis na stack para as próximas etapas
+- Docker: build multi-stage + `docker compose` com toda a stack
 - Front-end: Vue 3 (via CDN, arquivo único sem build step), servido como recurso estático do
   próprio Spring Boot
 - Springdoc OpenAPI / Swagger UI
@@ -35,23 +38,48 @@ Tabela de faixas de XP:
 
 ## Como rodar
 
-### Com Docker (forma padrão — sobe API + Postgres + pgAdmin)
+### Com Docker (forma padrão — sobe a stack completa)
 
 ```bash
-docker compose up -d --build
+docker compose up --build
 ```
 
-| Serviço | Endereço | Credenciais |
+Não é preciso configurar nada antes: o compose usa os valores de desenvolvimento de
+[`.env.example`](.env.example). Para trocar credenciais, copie-o para `.env` (não versionado) e edite.
+
+Na primeira subida, o Ollama baixa os modelos `llama3.2:1b` e `nomic-embed-text` (cerca de 1,6 GB) e só
+fica `healthy` ao terminar; os demais serviços não esperam por ele. Acompanhe com `docker compose ps`.
+Reserve ao menos 4 GB de memória para o Docker.
+
+| Serviço | Endereço | Credenciais (padrão de desenvolvimento) |
 |---|---|---|
+| API Gateway | `http://localhost:8081` | — |
+| ↳ Core, pelo gateway | `http://localhost:8081/api/...` (ex.: `/api/students`) | — |
+| ↳ Serviço de ML, pelo gateway | `http://localhost:8081/ml/...` (ex.: `/ml/health`) | — |
+| ↳ Serviço de IA, pelo gateway | `http://localhost:8081/ia/...` (ex.: `/ia/health`) | — |
 | Front-end | `http://localhost:8080/` | — |
-| API | `http://localhost:8080` | — |
+| API (Core) | `http://localhost:8080` | — |
 | Swagger UI | `http://localhost:8080/swagger-ui/index.html` | — |
-| pgAdmin | `http://localhost:5050` | `admin@admin.com` / `admin` |
-| Postgres | `localhost:5433` (banco `ac1devops_db`) | `postgres` / `postgres` |
-| Serviço de IA | `http://localhost:8000` (`/health`, `/docs`) | — |
-| Broker MQTT (Mosquitto) | `localhost:1883` | Sem autenticação: só para o laboratório |
 | Métricas do Core | `http://localhost:8080/actuator/prometheus` | — |
-| Prometheus e Grafana (`docker compose -f observabilidade/docker-compose.yml up -d`) | `http://localhost:9091` e `http://localhost:3000/d/ac1devops` | Grafana: leitura sem login |
+| Serviço de IA | `http://localhost:8000` (`/health`, `/docs`) | — |
+| Serviço de ML | só na rede do compose: `ml-service:8000` | — |
+| Postgres 16 + pgvector | `localhost:5433` (banco `ac1devops_db`) | `postgres` / `postgres` |
+| pgAdmin | `http://localhost:5050` | `admin@admin.com` / `admin` |
+| RabbitMQ (AMQP) | `localhost:5672` | `ac1devops` / `ac1devops` |
+| RabbitMQ (painel) | `http://localhost:15672` | `ac1devops` / `ac1devops` |
+| Ollama | só na rede do compose: `ollama:11434` | — |
+
+O gateway remove o primeiro segmento do caminho (`/api`, `/ml` ou `/ia`) antes de encaminhar: os
+contratos HTTP de cada serviço não mudam.
+
+Opcionais, fora da subida padrão:
+
+| Serviço | Como subir | Endereço |
+|---|---|---|
+| Broker MQTT (Mosquitto) | `docker compose --profile iot up --build` | `localhost:1883`, sem autenticação: só para o laboratório |
+| Prometheus e Grafana | `docker compose -f observabilidade/docker-compose.yml up -d` | `http://localhost:9091` e `http://localhost:3000/d/ac1devops` (leitura sem login) |
+
+Sem o Mosquitto, o Core sobe normalmente e tenta reconectar periodicamente.
 
 Para conectar no banco pelo pgAdmin, cadastre um servidor apontando para o host **`postgres`**
 (nome do serviço na rede do compose), porta `5432` — não `localhost`, que dentro do container
@@ -74,6 +102,13 @@ Os testes **não dependem de Docker nem de um Postgres no ar**: rodam sempre con
 memória, configurado automaticamente no classpath de teste. Relatório de cobertura JaCoCo gerado
 em `target/site/jacoco/index.html` a cada execução.
 
+Gateway e serviços Python têm testes próprios:
+
+```bash
+./mvnw -f gateway/pom.xml verify
+cd services/ml-service && pip install -r requirements-dev.txt && pytest   # idem em services/ia-service
+```
+
 ## Arquitetura
 
 ```
@@ -94,7 +129,10 @@ src/main/resources/static/
 Infraestrutura (raiz do projeto):
 ├── Dockerfile          build multi-stage: Maven/JDK 21 compila, imagem final so com JRE + jar
 ├── .dockerignore       mantem target/, .git e evidencias fora do contexto de build
-└── docker-compose.yml  orquestra postgres + pgadmin + app na rede 'app_net'
+├── docker-compose.yml  orquestra toda a stack na rede 'app_net'
+├── .env.example        credenciais de desenvolvimento; copie para .env para trocar
+├── gateway/            API Gateway (projeto Maven separado)
+└── services/           microservicos Python: ia-service e ml-service
 
 Perfis (src/main/resources):
 ├── application.properties           config comum + perfil padrao (postgres)
@@ -134,7 +172,7 @@ piso de cobertura JaCoCo) em todo push e Pull Request.
 | `GET` | `/iot/eventos` | Eventos recebidos dos dispositivos e o resultado do processamento | `200` |
 | `GET` | `/recomendacoes/students/{id}` | Recomendações de cursos; `degraded: true` indica a lista de populares, usada quando o serviço de IA não responde | `200`, `404` |
 
-Serviço de IA, na porta 8000 ([`labs/desafio-3/ia-service`](labs/desafio-3/ia-service/)):
+Serviço de IA, na porta 8000 ([`services/ia-service`](services/ia-service/)):
 
 | Método | Caminho | Descrição |
 |---|---|---|

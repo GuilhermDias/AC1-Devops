@@ -1,0 +1,33 @@
+server:
+  port: 8081
+
+spring:
+  application:
+    name: gateway
+  cloud:
+    gateway:
+      server:
+        webflux:
+          # StripPrefix=1: o prefixo so existe no gateway. /api/students chega ao Core como /students,
+          # e os contratos HTTP dos servicos nao mudam (RPC4).
+          default-filters:
+            - StripPrefix=1
+          routes:
+            - id: core
+              uri: ${CORE_URL:http://localhost:8080}
+              predicates:
+                - Path=/api/**
+            - id: ml-service
+              uri: ${ML_SERVICE_URL:http://localhost:8001}
+              predicates:
+                - Path=/ml/**
+            - id: ia-service
+              uri: ${IA_SERVICE_URL:http://localhost:8000}
+              predicates:
+                - Path=/ia/**
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
