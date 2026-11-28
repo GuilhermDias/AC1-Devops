@@ -166,11 +166,14 @@ class ModularArchitectureTest {
             .should().dependOnClassesThat().resideInAnyPackage(module("recomendacao"), module("recomendacaorag"))
             .because("a indisponibilidade do servico de IA nao pode alcancar o fluxo essencial");
 
-    /** RF02 e ADR-003: a queda do servico de ML nao pode alcancar cadastro, XP, ranking e cursos. */
+    /**
+     * RF02 e ADR-003: a queda do servico de ML nao pode alcancar cadastro, XP, ranking e cursos. Os modulos
+     * de recomendacao ficam de fora: ja sao degradaveis e podem usar o nivel de competencia (RF03).
+     */
     @ArchTest
     static final ArchRule fluxoEssencialNaoConheceCompetencias = noClasses()
             .that().resideInAnyPackage(module("progression"), module("ranking"), module("conquistas"),
-                    module("cursos"), module("notificacoes"), module("recomendacao"), module("iot"))
+                    module("cursos"), module("notificacoes"), module("iot"))
             .should().dependOnClassesThat().resideInAPackage(module("competencias"))
             .because("a classificacao por ML e opcional para o fluxo essencial");
 
