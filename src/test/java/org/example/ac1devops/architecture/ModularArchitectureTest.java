@@ -134,7 +134,8 @@ class ModularArchitectureTest {
             .that().resideInAPackage(module("progression"))
             .should().dependOnClassesThat().resideInAnyPackage(
                     module("ranking"), module("conquistas"), module("recomendacao"),
-                    module("cursos"), module("notificacoes"), module("iot"), module("recomendacaorag"))
+                    module("cursos"), module("notificacoes"), module("iot"), module("recomendacaorag"),
+                    module("competencias"))
             .because("os outros modulos dependem de progression (pela api e por eventos), nunca o contrario");
 
     @ArchTest
@@ -148,7 +149,8 @@ class ModularArchitectureTest {
     /** Inversao de dependencia do ADR-002: os adapters conhecem a porta, nunca o contrario. */
     @ArchTest
     static void nadaDependeDosAdapters(JavaClasses classes) {
-        for (String name : List.of("conquistas", "recomendacao", "notificacoes", "iot", "recomendacaorag")) {
+        for (String name : List.of(
+                "conquistas", "recomendacao", "notificacoes", "iot", "recomendacaorag", "competencias")) {
             noClasses()
                     .that().resideOutsideOfPackage(internal(name) + "adapter..")
                     .should().dependOnClassesThat().resideInAPackage(internal(name) + "adapter..")
@@ -163,6 +165,24 @@ class ModularArchitectureTest {
             .that().resideInAnyPackage(module("ranking"), module("conquistas"), module("cursos"))
             .should().dependOnClassesThat().resideInAnyPackage(module("recomendacao"), module("recomendacaorag"))
             .because("a indisponibilidade do servico de IA nao pode alcancar o fluxo essencial");
+
+    /** RF02 e ADR-003: a queda do servico de ML nao pode alcancar cadastro, XP, ranking e cursos. */
+    @ArchTest
+    static final ArchRule fluxoEssencialNaoConheceCompetencias = noClasses()
+            .that().resideInAnyPackage(module("progression"), module("ranking"), module("conquistas"),
+                    module("cursos"), module("notificacoes"), module("recomendacao"), module("iot"))
+            .should().dependOnClassesThat().resideInAPackage(module("competencias"))
+            .because("a classificacao por ML e opcional para o fluxo essencial");
+
+    /** RF02: trocar o protocolo ou o servico de ML so mexe no adapter. */
+    @ArchTest
+    static final ArchRule soOAdapterDeCompetenciasFalaHttp = noClasses()
+            .that().resideInAPackage(module("competencias"))
+            .and().resideOutsideOfPackage(internal("competencias") + "adapter.http..")
+            .should().dependOnClassesThat().resideInAnyPackage(
+                    "java.net.http..", "org.springframework.web.client..", "org.springframework.http..",
+                    "io.github.resilience4j..")
+            .because("o restante do modulo conhece so a ClassificacaoPort");
 
     /** ADR-004: quem conclui o curso nao conhece os consumidores do evento. */
     @ArchTest
