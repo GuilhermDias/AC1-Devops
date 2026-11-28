@@ -18,7 +18,7 @@ O RNF01 é um ASR: muda a arquitetura da classificação (RF02) e não só a sua
 | Timeout de 800 ms e circuit breaker no Core | Um ML lento ou fora do ar não segura a resposta: o Core responde pela regra de referência (`degraded: true`) |
 | Retreino em outro container, com troca do modelo em segundo plano (RF05) | Treinar não disputa CPU com `/classificar`, e a troca de modelo não bloqueia requisições |
 
-Contrato e detalhes do RF02: [contratos-rf02.md](contratos-rf02.md).
+Decisão, alternativas e trade-offs: [ADR-010](adr/ADR-010-classificacao-sincrona-com-modelo-em-memoria.md). Contrato e detalhes do RF02: [contratos-rf02.md](contratos-rf02.md).
 
 ## Como é medido
 
