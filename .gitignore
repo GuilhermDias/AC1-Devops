@@ -37,3 +37,6 @@ __pycache__/
 .pytest_cache/
 .venv/
 pytest-report.xml
+
+### Credenciais locais ###
+.env

@@ -4,3 +4,10 @@ target
 .vscode
 *.iml
 evidencias
+.env
+.env.example
+labs
+services
+gateway
+observabilidade
+docs
