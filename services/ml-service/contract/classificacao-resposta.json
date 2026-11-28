@@ -1,0 +1,10 @@
+{
+  "nivel": "INTERMEDIARIO",
+  "confianca": 0.9909,
+  "probabilidades": {
+    "BASICO": 0.0011,
+    "INTERMEDIARIO": 0.9909,
+    "AVANCADO": 0.008
+  },
+  "modelVersion": "logreg-sintetico-v1"
+}
