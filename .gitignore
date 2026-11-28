@@ -37,6 +37,8 @@ __pycache__/
 .pytest_cache/
 .venv/
 pytest-report.xml
+# Artefatos de modelo: gerados pelo treino (python -m app.treino), nao versionados.
+services/ml-service/modelos/
 
 ### Credenciais locais ###
 .env

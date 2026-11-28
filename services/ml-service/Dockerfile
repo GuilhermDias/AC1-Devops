@@ -9,6 +9,10 @@ RUN pip install --no-cache-dir -r requirements.txt
 
 COPY app ./app
 
+# Modelo inicial treinado no build, com semente fixa: a imagem ja sobe com o artefato e o mesmo
+# codigo gera sempre o mesmo modelo.
+RUN python -m app.treino
+
 RUN useradd --create-home ml
 USER ml
 
