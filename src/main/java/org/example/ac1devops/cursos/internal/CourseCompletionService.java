@@ -12,9 +12,9 @@ import org.example.ac1devops.cursos.api.CourseEventNotFoundException;
 import org.example.ac1devops.cursos.api.CourseNotFoundException;
 import org.example.ac1devops.cursos.api.CursosApi;
 import org.example.ac1devops.cursos.internal.domain.Course;
-import org.example.ac1devops.cursos.internal.domain.CourseCatalog;
 import org.example.ac1devops.cursos.internal.persistence.CourseCompletionEntity;
 import org.example.ac1devops.cursos.internal.persistence.CourseCompletionRepository;
+import org.example.ac1devops.cursos.internal.persistence.CourseRepository;
 import org.example.ac1devops.cursos.internal.persistence.OutboxEventEntity;
 import org.example.ac1devops.cursos.internal.persistence.OutboxEventRepository;
 import org.example.ac1devops.progression.api.ReceiveXpRequestDTO;
@@ -41,15 +41,17 @@ public class CourseCompletionService implements CursosApi {
     static final int MAX_ATTEMPTS = 15;
     private static final long BACKOFF_STEP_MILLIS = 20;
 
+    private final CourseRepository courses;
     private final CourseCompletionRepository completions;
     private final OutboxEventRepository outbox;
     private final StudentProgressionApi studentProgression;
     private final ApplicationEventPublisher eventPublisher;
     private final TransactionTemplate transaction;
 
-    public CourseCompletionService(CourseCompletionRepository completions, OutboxEventRepository outbox,
-            StudentProgressionApi studentProgression, ApplicationEventPublisher eventPublisher,
+    public CourseCompletionService(CourseRepository courses, CourseCompletionRepository completions,
+            OutboxEventRepository outbox, StudentProgressionApi studentProgression, ApplicationEventPublisher eventPublisher,
             TransactionTemplate transaction) {
+        this.courses = courses;
         this.completions = completions;
         this.outbox = outbox;
         this.studentProgression = studentProgression;
@@ -59,7 +61,9 @@ public class CourseCompletionService implements CursosApi {
 
     @Override
     public CourseCompletionDTO completeCourse(String courseId, Long studentId) {
-        Course course = CourseCatalog.find(courseId).orElseThrow(() -> new CourseNotFoundException(courseId));
+        Course course = courses.findByCourseId(courseId)
+                .map(entity -> new Course(entity.getCourseId(), entity.getTitle(), entity.getXpReward()))
+                .orElseThrow(() -> new CourseNotFoundException(courseId));
         CourseCompletionDTO completion = completeWithRetry(course, studentId);
         if (!completion.alreadyCompleted()) {
             eventPublisher.publishEvent(new StudentScoreChangedEvent(studentId, completion.xpTotal()));

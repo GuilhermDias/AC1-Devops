@@ -47,6 +47,11 @@
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-webmvc</artifactId>
         </dependency>
+        <!-- Bean Validation das requisicoes de cadastro (RF01). -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-validation</artifactId>
+        </dependency>
         <!-- Spring Cache: top N do ranking em cache, invalidado quando a pontuacao muda. -->
         <dependency>
             <groupId>org.springframework.boot</groupId>

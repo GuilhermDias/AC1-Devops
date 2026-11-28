@@ -12,6 +12,11 @@
         table { width: 100%; border-collapse: collapse; margin-top: 12px; }
         th, td { text-align: left; padding: 8px; border-bottom: 1px solid #ddd; }
         .erro { color: #b00020; }
+        .abas { display: flex; gap: 8px; margin-bottom: 16px; }
+        .abas button { width: auto; }
+        .abas button.ativa { font-weight: bold; border-bottom: 3px solid #1a5fb4; }
+        .paginacao { display: flex; gap: 12px; align-items: center; margin-top: 12px; }
+        .paginacao button, td button { width: auto; margin: 0; }
         .nivel { font-weight: bold; }
     </style>
 </head>
@@ -20,6 +25,13 @@
     <h1>Educação Continuada Gamificada</h1>
     <p>Sistema de XP e níveis (US1–US4): Bronze (0–99), Prata (100–299), Ouro (300–699), Diamante (700+).</p>
 
+    <div class="abas">
+        <button :class="{ ativa: aba === 'alunos' }" @click="abrir('alunos')">Alunos e XP</button>
+        <button :class="{ ativa: aba === 'colaboradores' }" @click="abrir('colaboradores')">Colaboradores</button>
+        <button :class="{ ativa: aba === 'cursos' }" @click="abrir('cursos')">Cursos</button>
+    </div>
+
+    <section v-if="aba === 'alunos'">
     <div class="grid">
         <div>
             <h2>Criar aluno</h2>
@@ -66,9 +78,80 @@
         </tr>
         </tbody>
     </table>
+    </section>
+
+    <section v-if="aba === 'colaboradores'">
+        <h2>Cadastrar colaborador</h2>
+        <form novalidate @submit.prevent="criarColaborador">
+            <div v-for="campo in camposColaborador" :key="campo.nome">
+                <input v-model="novoColaborador[campo.nome]" :type="campo.tipo" :placeholder="campo.rotulo" :aria-label="campo.rotulo">
+                <p v-if="erros[campo.nome]" class="erro">{{ campo.rotulo }}: {{ erros[campo.nome] }}</p>
+            </div>
+            <button :disabled="enviando">Cadastrar</button>
+        </form>
+        <p v-if="erro" class="erro" role="alert">{{ erro }}</p>
+        <p role="status">{{ aviso }}</p>
+
+        <h2>Colaboradores</h2>
+        <table>
+            <thead>
+            <tr><th>Id</th><th>Nome</th><th>E-mail</th><th>Cargo</th><th>Área</th><th>XP</th><th>Nível</th></tr>
+            </thead>
+            <tbody>
+            <tr v-for="c in colaboradores.items" :key="c.id">
+                <td>{{ c.id }}</td>
+                <td>{{ c.name }}</td>
+                <td>{{ c.email || '—' }}</td>
+                <td>{{ c.cargo || '—' }}</td>
+                <td>{{ c.area || '—' }}</td>
+                <td>{{ c.xpTotal }}</td>
+                <td class="nivel">{{ c.level }}</td>
+            </tr>
+            </tbody>
+        </table>
+        <div class="paginacao">
+            <button :disabled="colaboradores.page === 0" @click="paginar(-1)">Anterior</button>
+            <span>Página {{ colaboradores.page + 1 }} de {{ Math.max(colaboradores.totalPages, 1) }}
+                ({{ colaboradores.totalElements }} no total)</span>
+            <button :disabled="colaboradores.page + 1 >= colaboradores.totalPages" @click="paginar(1)">Próxima</button>
+        </div>
+    </section>
+
+    <section v-if="aba === 'cursos'">
+        <h2>{{ editando ? 'Editar curso ' + editando : 'Cadastrar curso' }}</h2>
+        <form novalidate @submit.prevent="salvarCurso">
+            <div v-if="!editando">
+                <input v-model="formCurso.courseId" placeholder="Identificador (ex: kubernetes-essencial)" aria-label="Identificador">
+                <p v-if="erros.courseId" class="erro">Identificador: {{ erros.courseId }}</p>
+            </div>
+            <input v-model="formCurso.title" placeholder="Título" aria-label="Título">
+            <p v-if="erros.title" class="erro">Título: {{ erros.title }}</p>
+            <input v-model="formCurso.xpReward" type="number" step="1" placeholder="XP concedido (1 a 10000)" aria-label="XP concedido">
+            <p v-if="erros.xpReward" class="erro">XP: {{ erros.xpReward }}</p>
+            <button :disabled="enviando">{{ editando ? 'Salvar' : 'Cadastrar' }}</button>
+            <button v-if="editando" type="button" @click="abrir('cursos')">Cancelar</button>
+        </form>
+        <p v-if="erro" class="erro" role="alert">{{ erro }}</p>
+        <p role="status">{{ aviso }}</p>
+
+        <h2>Cursos</h2>
+        <table>
+            <thead><tr><th>Identificador</th><th>Título</th><th>XP</th><th></th></tr></thead>
+            <tbody>
+            <tr v-for="c in cursos" :key="c.courseId">
+                <td>{{ c.courseId }}</td>
+                <td>{{ c.title }}</td>
+                <td>{{ c.xpReward }}</td>
+                <td><button @click="editarCurso(c)">Editar</button></td>
+            </tr>
+            </tbody>
+        </table>
+    </section>
 </div>
 <script>
 const { createApp } = Vue;
+const COLABORADOR_VAZIO = { name: '', email: '', cargo: '', area: '' };
+const CURSO_VAZIO = { courseId: '', title: '', xpReward: '' };
 createApp({
     data() {
         return {
@@ -79,7 +162,23 @@ createApp({
             xpForm: { studentId: '', reason: '', amount: 0 },
             buscaId: '',
             alunoBuscado: null,
-            erroBusca: ''
+            erroBusca: '',
+            aba: 'alunos',
+            erro: '',
+            aviso: '',
+            erros: {},
+            enviando: false,
+            camposColaborador: [
+                { nome: 'name', rotulo: 'Nome', tipo: 'text' },
+                { nome: 'email', rotulo: 'E-mail', tipo: 'email' },
+                { nome: 'cargo', rotulo: 'Cargo', tipo: 'text' },
+                { nome: 'area', rotulo: 'Área', tipo: 'text' }
+            ],
+            novoColaborador: { ...COLABORADOR_VAZIO },
+            colaboradores: { items: [], page: 0, totalPages: 0, totalElements: 0 },
+            cursos: [],
+            formCurso: { ...CURSO_VAZIO },
+            editando: ''
         }
     },
     methods: {
@@ -91,7 +190,7 @@ createApp({
             const text = await response.text();
             if (!response.ok) {
                 const body = text ? JSON.parse(text) : {};
-                throw new Error(body.message || 'Erro');
+                throw Object.assign(new Error(body.message || 'Erro'), { errors: body.errors || {} });
             }
             return text ? JSON.parse(text) : null;
         },
@@ -123,6 +222,71 @@ createApp({
             } catch (e) {
                 this.erroBusca = e.message;
             }
+        },
+        /** Executa uma acao dos cadastros mostrando o erro geral e os de cada campo na propria tela. */
+        async executar(acao) {
+            this.erro = '';
+            this.aviso = '';
+            this.erros = {};
+            this.enviando = true;
+            try {
+                await acao();
+            } catch (e) {
+                this.erro = e.message;
+                this.erros = e.errors || {};
+            } finally {
+                this.enviando = false;
+            }
+        },
+        abrir(aba) {
+            this.aba = aba;
+            this.editando = '';
+            this.formCurso = { ...CURSO_VAZIO };
+            const carregar = {
+                alunos: () => this.listarAlunos(),
+                colaboradores: () => this.listarColaboradores(0),
+                cursos: () => this.listarCursos()
+            };
+            return this.executar(carregar[aba]);
+        },
+        async listarColaboradores(page) {
+            this.colaboradores = await this.request('/colaboradores?size=10&page=' + page);
+        },
+        paginar(passo) {
+            return this.executar(() => this.listarColaboradores(this.colaboradores.page + passo));
+        },
+        criarColaborador() {
+            return this.executar(async () => {
+                const criado = await this.request('/colaboradores', {
+                    method: 'POST', body: JSON.stringify(this.novoColaborador)
+                });
+                this.novoColaborador = { ...COLABORADOR_VAZIO };
+                this.aviso = criado.name + ' cadastrado com o id ' + criado.id;
+                await this.listarColaboradores(this.colaboradores.page);
+            });
+        },
+        async listarCursos() {
+            this.cursos = await this.request('/cursos');
+        },
+        editarCurso(curso) {
+            this.erro = '';
+            this.aviso = '';
+            this.erros = {};
+            this.editando = curso.courseId;
+            this.formCurso = { ...curso };
+        },
+        salvarCurso() {
+            return this.executar(async () => {
+                const { courseId, title, xpReward } = this.formCurso;
+                const dados = { title, xpReward: xpReward === '' ? null : xpReward };
+                const salvo = this.editando
+                    ? await this.request('/cursos/' + this.editando, { method: 'PUT', body: JSON.stringify(dados) })
+                    : await this.request('/cursos', { method: 'POST', body: JSON.stringify({ courseId, ...dados }) });
+                this.editando = '';
+                this.formCurso = { ...CURSO_VAZIO };
+                this.aviso = 'Curso ' + salvo.courseId + ' salvo';
+                await this.listarCursos();
+            });
         },
         historico(aluno) {
             if (!aluno.levelUpEvents || aluno.levelUpEvents.length === 0) return '—';

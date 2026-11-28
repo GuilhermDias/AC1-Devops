@@ -10,7 +10,9 @@ import com.tngtech.archunit.core.importer.ImportOption;
 import com.tngtech.archunit.junit.AnalyzeClasses;
 import com.tngtech.archunit.junit.ArchTest;
 import com.tngtech.archunit.lang.ArchRule;
+import jakarta.persistence.Entity;
 import java.util.List;
+import org.springframework.data.repository.Repository;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
@@ -172,6 +174,43 @@ class ModularArchitectureTest {
             .that().resideInAPackage(module("notificacoes"))
             .should().dependOnClassesThat().resideInAPackage(internal("cursos"))
             .because("o consumidor recebe apenas CursoConcluidoEvent");
+
+    /** RF01: o cadastro em banco e detalhe do modulo, e os outros so o alcancam pela api. */
+    @ArchTest
+    static final ArchRule entidadesFicamNaPersistenciaDoModulo = classes()
+            .that().areAnnotatedWith(Entity.class)
+            .should().resideInAPackage(ROOT + ".*.internal..persistence..")
+            .because("o modelo de banco e privado do modulo");
+
+    @ArchTest
+    static final ArchRule repositoriosFicamNaPersistenciaDoModulo = classes()
+            .that().areAssignableTo(Repository.class)
+            .should().resideInAPackage(ROOT + ".*.internal..persistence..")
+            .because("o acesso ao banco e privado do modulo");
+
+    /** RF01: os contratos expostos nao carregam detalhe de banco nem de HTTP. */
+    @ArchTest
+    static final ArchRule apiDosModulosSemBancoNemHttp = noClasses()
+            .that().resideInAPackage(ROOT + ".*.api..")
+            .should().dependOnClassesThat().resideInAnyPackage(
+                    "jakarta.persistence..", "org.hibernate..", "org.springframework.data.jpa..",
+                    "org.springframework.web..", "org.springframework.http..")
+            .because("a api publica e consumida por outros modulos, e nao so pelo HTTP");
+
+    /** RF01: regra de negocio nao conhece o formato das requisicoes. */
+    @ArchTest
+    static final ArchRule dominioSemValidacaoNemSwagger = noClasses()
+            .that().resideInAPackage(ROOT + "..internal.domain..")
+            .should().dependOnClassesThat().resideInAnyPackage("jakarta.validation..", "io.swagger..")
+            .because("Bean Validation e Swagger descrevem a entrada HTTP, nao o dominio");
+
+    /** RF01: o web fala com os cadastros pelas fachadas, sem acesso direto a dados. */
+    @ArchTest
+    static final ArchRule webNaoAcessaBanco = noClasses()
+            .that().resideInAPackage(ROOT + ".web..")
+            .should().dependOnClassesThat().resideInAnyPackage(
+                    "jakarta.persistence..", "org.hibernate..", "org.springframework.data.jpa..")
+            .because("o acesso a dados pertence aos modulos");
 
     @ArchTest
     static final ArchRule controllersFicamNaCamadaWeb = classes()

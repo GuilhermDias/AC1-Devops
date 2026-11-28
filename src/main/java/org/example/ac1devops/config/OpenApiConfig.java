@@ -16,6 +16,6 @@ public class OpenApiConfig {
                         .title("Educação Continuada Gamificada - API")
                         .version("1.0.0")
                         .description("API do projeto AC1 do Grupo 10. "
-                                + "Documentação dos endpoints de alunos, XP e níveis disponibilizados pela aplicação."));
+                                + "Endpoints de colaboradores, cursos, alunos, XP e níveis disponibilizados pela aplicação."));
     }
 }

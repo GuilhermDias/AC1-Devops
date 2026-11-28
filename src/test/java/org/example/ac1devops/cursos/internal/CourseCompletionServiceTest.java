@@ -6,7 +6,10 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import java.util.Optional;
 import org.example.ac1devops.cursos.internal.persistence.CourseCompletionRepository;
+import org.example.ac1devops.cursos.internal.persistence.CourseEntity;
+import org.example.ac1devops.cursos.internal.persistence.CourseRepository;
 import org.example.ac1devops.cursos.internal.persistence.OutboxEventRepository;
 import org.example.ac1devops.progression.api.StudentProgressionApi;
 import org.example.ac1devops.progression.api.StudentUpdateConflictException;
@@ -21,6 +24,9 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 @ExtendWith(MockitoExtension.class)
 class CourseCompletionServiceTest {
+
+    @Mock
+    private CourseRepository courses;
 
     @Mock
     private CourseCompletionRepository completions;
@@ -39,10 +45,11 @@ class CourseCompletionServiceTest {
 
     @Test
     void deveDesistirSemConcederXpQuandoAsTentativasAcabam() {
+        when(courses.findByCourseId("ci-cd")).thenReturn(Optional.of(new CourseEntity("ci-cd", "CI/CD", 150)));
         when(completions.findByStudentIdAndCourseId(any(), any()))
                 .thenThrow(new OptimisticLockingFailureException("conflito"));
-        CourseCompletionService service = new CourseCompletionService(completions, outbox, studentProgression,
-                eventPublisher, new TransactionTemplate(transactionManager));
+        CourseCompletionService service = new CourseCompletionService(courses, completions, outbox,
+                studentProgression, eventPublisher, new TransactionTemplate(transactionManager));
 
         assertThatThrownBy(() -> service.completeCourse("ci-cd", 1L))
                 .isInstanceOf(StudentUpdateConflictException.class);

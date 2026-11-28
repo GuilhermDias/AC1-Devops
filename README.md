@@ -161,6 +161,13 @@ piso de cobertura JaCoCo) em todo push e Pull Request.
 | `POST` | `/students/{id}/xp` | Concede XP (`{"reason": "...", "amount": N}`) | `200`, `404`, `409` |
 | `GET` | `/students/{id}` | Consulta um aluno por id | `200`, `404` |
 | `GET` | `/students` | Lista todos os alunos | `200` |
+| `POST` | `/colaboradores` | Cadastra um colaborador (`name`, `email`, `cargo`, `area`) | `201`, `400`, `409` |
+| `GET` | `/colaboradores/{id}` | Consulta um colaborador | `200`, `400`, `404` |
+| `GET` | `/colaboradores?page&size` | Lista paginada, por id | `200`, `400` |
+| `POST` | `/cursos` | Cadastra um curso (`courseId`, `title`, `xpReward`) | `201`, `400`, `409` |
+| `GET` | `/cursos` | Lista os cursos, por título | `200` |
+| `GET` | `/cursos/{id}` | Consulta um curso | `200`, `404` |
+| `PUT` | `/cursos/{id}` | Atualiza título e recompensa | `200`, `400`, `404` |
 | `GET` | `/ranking?page&size` | Ranking paginado, por XP | `200`, `400` |
 | `GET` | `/ranking/top?n` | Os `n` primeiros colocados | `200`, `400` |
 | `GET` | `/ranking/students/{id}` | Posição de um aluno | `200`, `404` |
@@ -171,6 +178,9 @@ piso de cobertura JaCoCo) em todo push e Pull Request.
 | `GET` | `/notificacoes/students/{id}` | Notificações enviadas ao aluno | `200`, `404` |
 | `GET` | `/iot/eventos` | Eventos recebidos dos dispositivos e o resultado do processamento | `200` |
 | `GET` | `/recomendacoes/students/{id}` | Recomendações de cursos; `degraded: true` indica a lista de populares, usada quando o serviço de IA não responde | `200`, `404` |
+
+Contratos do RF01 (cadastro e consulta de colaboradores e cursos):
+[`contratos-rf01.md`](docs/arquitetura/contratos-rf01.md).
 
 Serviço de IA, na porta 8000 ([`services/ia-service`](services/ia-service/)):
 

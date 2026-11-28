@@ -2,6 +2,7 @@ package org.example.ac1devops.progression.internal.domain;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import org.example.ac1devops.progression.api.Level;
 
 /**
@@ -13,12 +14,27 @@ import org.example.ac1devops.progression.api.Level;
 public class Student {
 
     private final String name;
+    private final String email;
+    private final String cargo;
+    private final String area;
     private int xpTotal = 0;
     private Level level = Level.BRONZE;
     private final List<LevelUpEvent> levelUpEvents = new ArrayList<>();
 
     public Student(String name) {
+        this(name, null, null, null);
+    }
+
+    public Student(String name, String email, String cargo, String area) {
         this.name = name;
+        this.email = email;
+        this.cargo = cargo;
+        this.area = area;
+    }
+
+    /** Novo colaborador, com os dados normalizados: o e-mail identifica a pessoa, qualquer que seja a caixa. */
+    public static Student colaborador(String name, String email, String cargo, String area) {
+        return new Student(name.trim(), email.trim().toLowerCase(Locale.ROOT), cargo.trim(), area.trim());
     }
 
     /**
@@ -49,6 +65,18 @@ public class Student {
 
     public String getName() {
         return name;
+    }
+
+    public String getEmail() {
+        return email;
+    }
+
+    public String getCargo() {
+        return cargo;
+    }
+
+    public String getArea() {
+        return area;
     }
 
     public int getXpTotal() {
