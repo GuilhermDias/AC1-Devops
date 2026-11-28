@@ -7,11 +7,11 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
 /**
- * Requisicoes ilegiveis dos cadastros (RF01). Fica fora do {@link ApiExceptionHandler}, que e global,
- * para nao mudar o corpo desses erros em {@code /students} (RPC4).
+ * Requisicoes ilegiveis dos cadastros (RF01), da recomendacao por RAG (RF03) e das avaliacoes (RF02). Fica
+ * fora do {@link ApiExceptionHandler}, que e global, para nao mudar o corpo desses erros em {@code /students} (RPC4).
  */
 @RestControllerAdvice(assignableTypes = {ColaboradorController.class, CursosController.class,
-        RecomendacaoRagController.class})
+        RecomendacaoRagController.class, CompetenciaController.class})
 public class CadastroExceptionHandler {
 
     @ExceptionHandler(HttpMessageNotReadableException.class)
