@@ -2,6 +2,7 @@ package org.example.ac1devops.competencias.internal;
 
 import io.micrometer.core.instrument.Metrics;
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import org.example.ac1devops.competencias.api.AvaliacaoRequestDTO;
 import org.example.ac1devops.competencias.api.CompetenciaDTO;
 import org.example.ac1devops.competencias.api.CompetenciaNotFoundException;
@@ -47,7 +48,12 @@ public class CompetenciaService implements CompetenciasApi {
         return toDTO(avaliacoes.save(new AvaliacaoEntity(colaborador.id(), avaliacao.xpTotal(),
                 avaliacao.anosExperiencia(), notas.tecnica(), notas.comunicacao(), notas.colaboracao(),
                 notas.autonomia(), classificacao.nivel(), classificacao.confianca(),
-                classificacao.modelVersion(), classificacao.degraded(), Instant.now())));
+                classificacao.modelVersion(), classificacao.degraded(), agora())));
+    }
+
+    /** Microssegundos, a precisao do Postgres: o POST e o GET seguintes devolvem o mesmo instante. */
+    private static Instant agora() {
+        return Instant.now().truncatedTo(ChronoUnit.MICROS);
     }
 
     @Override

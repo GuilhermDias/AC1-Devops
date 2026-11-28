@@ -87,6 +87,7 @@ class CompetenciaServiceTest {
         assertThat(resultado.modelVersion()).isEqualTo("logreg-sintetico-v1");
         assertThat(resultado.degraded()).isFalse();
         assertThat(resultado.avaliadoEm()).isNotNull();
+        assertThat(resultado.avaliadoEm().getNano() % 1_000).isZero();
         assertThat(classificacoes("ml")).isEqualTo(1);
     }
 
