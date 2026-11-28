@@ -7,7 +7,7 @@ from app import modelo
 def main(argumentos=None):
     argumentos = sys.argv[1:] if argumentos is None else argumentos
     classificador = modelo.treinar()
-    caminho = modelo.salvar(classificador, *argumentos[:1])
+    caminho = modelo.publicar(classificador, *argumentos[:1])
     print(f"modelo {classificador.versao} salvo em {caminho}: {classificador.metricas}")
     return caminho
 
