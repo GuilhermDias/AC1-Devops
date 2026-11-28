@@ -75,6 +75,8 @@ services:
     environment:
       SPRING_PROFILES_ACTIVE: postgres
       IA_SERVICE_URL: http://ia-service:8000
+      # RF02: sem depends_on de proposito. Sem o ML, a classificacao usa a regra de referencia.
+      ML_SERVICE_URL: http://ml-service:8000
       MQTT_URL: tcp://mosquitto:1883
       # Sem depends_on do Ollama de proposito: sem ele, o RAG responde no modo degradado (ADR-009).
       OLLAMA_BASE_URL: http://ollama:11434
