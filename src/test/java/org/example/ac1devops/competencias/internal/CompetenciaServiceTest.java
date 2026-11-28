@@ -9,6 +9,7 @@ import static org.mockito.Mockito.when;
 
 import io.micrometer.core.instrument.Metrics;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
+import java.math.BigDecimal;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicReference;
 import org.example.ac1devops.competencias.api.AvaliacaoRequestDTO;
@@ -39,7 +40,8 @@ class CompetenciaServiceTest {
 
     private static final ColaboradorDTO ANA = new ColaboradorDTO(
             7L, "Ana Souza", "ana@empresa.com", "Dev", "TI", 900, Level.OURO);
-    private static final AvaliacaoRequestDTO REQUEST = new AvaliacaoRequestDTO(7, new NotasDTO(4, 3, 4, 3));
+    private static final AvaliacaoRequestDTO REQUEST = new AvaliacaoRequestDTO(BigDecimal.valueOf(7), new NotasDTO(
+            BigDecimal.valueOf(4), BigDecimal.valueOf(3), BigDecimal.valueOf(4), BigDecimal.valueOf(3)));
     private static final Classificacao DO_MODELO =
             new Classificacao(NivelCompetencia.INTERMEDIARIO, 0.99, "logreg-sintetico-v1", false);
 

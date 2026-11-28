@@ -40,14 +40,17 @@ public class CompetenciaService implements CompetenciasApi {
     public CompetenciaDTO avaliar(Long colaboradorId, AvaliacaoRequestDTO request) {
         ColaboradorDTO colaborador = colaboradores.get(colaboradorId);
         NotasDTO notas = request.notas();
-        Avaliacao avaliacao = new Avaliacao(colaborador.xpTotal(), request.anosExperiencia(), new Notas(
-                notas.tecnica(), notas.comunicacao(), notas.colaboracao(), notas.autonomia()));
+        // intValueExact: a validacao ja garantiu inteiros pequenos, entao nada e truncado aqui.
+        Avaliacao avaliacao = new Avaliacao(colaborador.xpTotal(), request.anosExperiencia().intValueExact(),
+                new Notas(notas.tecnica().intValueExact(), notas.comunicacao().intValueExact(),
+                        notas.colaboracao().intValueExact(), notas.autonomia().intValueExact()));
         Classificacao classificacao = classificacaoService.classificar(avaliacao);
         // ml_classifications_total{outcome}: a taxa de fallback mostra quanto o servico de ML esteve fora.
         Metrics.counter("ml.classifications", "outcome", classificacao.degraded() ? "fallback" : "ml").increment();
+        Notas valores = avaliacao.notas();
         return toDTO(avaliacoes.save(new AvaliacaoEntity(colaborador.id(), avaliacao.xpTotal(),
-                avaliacao.anosExperiencia(), notas.tecnica(), notas.comunicacao(), notas.colaboracao(),
-                notas.autonomia(), classificacao.nivel(), classificacao.confianca(),
+                avaliacao.anosExperiencia(), valores.tecnica(), valores.comunicacao(), valores.colaboracao(),
+                valores.autonomia(), classificacao.nivel(), classificacao.confianca(),
                 classificacao.modelVersion(), classificacao.degraded(), agora())));
     }
 

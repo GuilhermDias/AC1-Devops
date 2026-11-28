@@ -185,6 +185,22 @@ class CompetenciaIntegrationTest {
         ML.verify(0, postRequestedFor(urlEqualTo("/classificar")));
     }
 
+    /** Como o xpReward do RF01: 3.5 e recusado, e nao truncado para 3. */
+    @Test
+    void deveRecusarCasasDecimais() throws Exception {
+        String decimais = "{\"anosExperiencia\":7.5,"
+                + "\"notas\":{\"tecnica\":3.5,\"comunicacao\":3,\"colaboracao\":3,\"autonomia\":3.0}}";
+
+        HttpResponse<String> response = send("POST", "/colaboradores/" + novoColaborador() + "/avaliacoes", decimais);
+
+        assertThat(response.statusCode()).isEqualTo(400);
+        assertThat(json(response).path("errors")).isEqualTo(objectMapper.readTree("{"
+                + "\"anosExperiencia\":\"deve ser um numero inteiro\","
+                + "\"notas.autonomia\":\"deve ser um numero inteiro\","
+                + "\"notas.tecnica\":\"deve ser um numero inteiro\"}"));
+        ML.verify(0, postRequestedFor(urlEqualTo("/classificar")));
+    }
+
     @Test
     void deveRecusarCorpoIlegivelEIdNaoNumericoNoFormatoDoCadastro() throws Exception {
         HttpResponse<String> malformado = send("POST", "/colaboradores/" + novoColaborador() + "/avaliacoes", "{");
