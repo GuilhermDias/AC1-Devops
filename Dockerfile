@@ -11,6 +11,8 @@ COPY pom.xml .
 RUN mvn -B dependency:go-offline
 
 COPY src ./src
+# Documentos do RAG, empacotados no jar pelo Maven.
+COPY docs/institucionais ./docs/institucionais
 # Testes ficam fora da imagem: rodam no pipeline/local com H2 (./mvnw test), sem exigir
 # um Postgres no ar durante o build.
 RUN mvn -B clean package -DskipTests

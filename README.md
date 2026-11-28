@@ -157,6 +157,8 @@ piso de cobertura JaCoCo) em todo push e Pull Request.
 
 | Método | Caminho | Descrição | Respostas |
 |---|---|---|---|
+| `POST` | `/colaboradores/{id}/recomendacoes-rag` | Recomenda cursos por RAG, com fontes ([contrato](docs/arquitetura/contratos-rf03-rag.md)) | `200`, `400`, `404` |
+| `POST` | `/rag/ingestao` | Reindexa os documentos institucionais | `200`, `503` |
 | `POST` | `/students` | Cria um aluno (`{"name": "..."}`) | `201` |
 | `POST` | `/students/{id}/xp` | Concede XP (`{"reason": "...", "amount": N}`) | `200`, `404`, `409` |
 | `GET` | `/students/{id}` | Consulta um aluno por id | `200`, `404` |

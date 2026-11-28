@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 |---|---|
-| **Status** | Aceito |
+| **Status** | Aceito. Parcialmente substituído pelo [ADR-009](ADR-009-rag-com-spring-ai-e-pgvector.md) (RAG) |
 | **Data** | 2026-11-02 |
 | **Decisor** | Tech Lead do Grupo 10 |
 | **Documento de apoio** | [`docs/arquitetura/README.md`](../README.md), Desafio 3 |

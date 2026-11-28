@@ -28,7 +28,8 @@ class ModularArchitectureTest {
     private static final String ROOT = "org.example.ac1devops";
 
     static final List<String> MODULES = List.of(
-            "progression", "ranking", "conquistas", "recomendacao", "cursos", "notificacoes", "iot");
+            "progression", "ranking", "conquistas", "recomendacao", "cursos", "notificacoes", "iot",
+            "recomendacaorag");
 
     private static String module(String name) {
         return ROOT + "." + name + "..";
@@ -97,6 +98,8 @@ class ModularArchitectureTest {
             .layer("NotificacoesInternal").definedBy(internal("notificacoes"))
             .layer("IotApi").definedBy(api("iot"))
             .layer("IotInternal").definedBy(internal("iot"))
+            .layer("RecomendacaoRagApi").definedBy(api("recomendacaorag"))
+            .layer("RecomendacaoRagInternal").definedBy(internal("recomendacaorag"))
             .layer("Config").definedBy(ROOT + ".config..")
             .whereLayer("Web").mayNotBeAccessedByAnyLayer()
             .whereLayer("Config").mayNotBeAccessedByAnyLayer()
@@ -107,24 +110,27 @@ class ModularArchitectureTest {
             .whereLayer("CursosInternal").mayNotBeAccessedByAnyLayer()
             .whereLayer("NotificacoesInternal").mayNotBeAccessedByAnyLayer()
             .whereLayer("IotInternal").mayNotBeAccessedByAnyLayer()
+            .whereLayer("RecomendacaoRagInternal").mayNotBeAccessedByAnyLayer()
             .whereLayer("ProgressionApi").mayOnlyBeAccessedByLayers(
                     "Web", "ProgressionInternal", "RankingApi", "RankingInternal", "ConquistasInternal",
                     "RecomendacaoInternal", "CursosApi", "CursosInternal", "NotificacoesInternal",
-                    "IotInternal")
+                    "IotInternal", "RecomendacaoRagInternal")
             .whereLayer("RankingApi").mayOnlyBeAccessedByLayers("Web", "RankingInternal")
             .whereLayer("ConquistasApi").mayOnlyBeAccessedByLayers("Web", "ConquistasInternal")
-            .whereLayer("RecomendacaoApi").mayOnlyBeAccessedByLayers("Web", "RecomendacaoInternal")
+            .whereLayer("RecomendacaoApi").mayOnlyBeAccessedByLayers(
+                    "Web", "RecomendacaoInternal", "RecomendacaoRagInternal")
             .whereLayer("CursosApi").mayOnlyBeAccessedByLayers(
-                    "Web", "CursosInternal", "NotificacoesInternal", "IotInternal")
+                    "Web", "CursosInternal", "NotificacoesInternal", "IotInternal", "RecomendacaoRagInternal")
             .whereLayer("NotificacoesApi").mayOnlyBeAccessedByLayers("Web", "NotificacoesInternal")
-            .whereLayer("IotApi").mayOnlyBeAccessedByLayers("Web", "IotInternal");
+            .whereLayer("IotApi").mayOnlyBeAccessedByLayers("Web", "IotInternal")
+            .whereLayer("RecomendacaoRagApi").mayOnlyBeAccessedByLayers("Web", "RecomendacaoRagInternal");
 
     @ArchTest
     static final ArchRule progressionNaoConheceOutrosModulos = noClasses()
             .that().resideInAPackage(module("progression"))
             .should().dependOnClassesThat().resideInAnyPackage(
                     module("ranking"), module("conquistas"), module("recomendacao"),
-                    module("cursos"), module("notificacoes"), module("iot"))
+                    module("cursos"), module("notificacoes"), module("iot"), module("recomendacaorag"))
             .because("os outros modulos dependem de progression (pela api e por eventos), nunca o contrario");
 
     @ArchTest
@@ -138,7 +144,7 @@ class ModularArchitectureTest {
     /** Inversao de dependencia do ADR-002: os adapters conhecem a porta, nunca o contrario. */
     @ArchTest
     static void nadaDependeDosAdapters(JavaClasses classes) {
-        for (String name : List.of("conquistas", "recomendacao", "notificacoes", "iot")) {
+        for (String name : List.of("conquistas", "recomendacao", "notificacoes", "iot", "recomendacaorag")) {
             noClasses()
                     .that().resideOutsideOfPackage(internal(name) + "adapter..")
                     .should().dependOnClassesThat().resideInAPackage(internal(name) + "adapter..")
@@ -151,7 +157,7 @@ class ModularArchitectureTest {
     @ArchTest
     static final ArchRule fluxoEssencialNaoConheceRecomendacao = noClasses()
             .that().resideInAnyPackage(module("ranking"), module("conquistas"), module("cursos"))
-            .should().dependOnClassesThat().resideInAPackage(module("recomendacao"))
+            .should().dependOnClassesThat().resideInAnyPackage(module("recomendacao"), module("recomendacaorag"))
             .because("a indisponibilidade do servico de IA nao pode alcancar o fluxo essencial");
 
     /** ADR-004: quem conclui o curso nao conhece os consumidores do evento. */
@@ -167,6 +173,27 @@ class ModularArchitectureTest {
             .that().resideOutsideOfPackage(internal("iot") + "adapter.mqtt..")
             .should().dependOnClassesThat().resideInAPackage("org.eclipse.paho..")
             .because("trocar o protocolo dos dispositivos nao pode afetar o restante do Core");
+
+    /** ADR-009: o Spring AI e detalhe dos adapters de RAG. */
+    @ArchTest
+    static final ArchRule soOsAdaptersDeRagConhecemSpringAi = noClasses()
+            .that().resideOutsideOfPackage(internal("recomendacaorag") + "adapter..")
+            .should().dependOnClassesThat().resideInAPackage("org.springframework.ai..")
+            .because("trocar a biblioteca, o modelo ou o vector store nao pode afetar a regra de recomendacao");
+
+    /** ADR-009: quem define as portas e o dominio. */
+    @ArchTest
+    static final ArchRule portasDeRagFicamNoDominio = classes()
+            .that().resideInAPackage(module("recomendacaorag")).and().haveSimpleNameEndingWith("Port")
+            .should().beInterfaces().andShould().resideInAPackage(internal("recomendacaorag") + "domain..")
+            .because("os adapters implementam as portas do dominio, nunca o contrario");
+
+    /** ADR-009: a recomendacao por RAG usa a lista de populares da outra, que nao pode depender dela. */
+    @ArchTest
+    static final ArchRule recomendacaoNaoConheceRag = noClasses()
+            .that().resideInAPackage(module("recomendacao"))
+            .should().dependOnClassesThat().resideInAPackage(module("recomendacaorag"))
+            .because("o modo degradado nao pode depender do RAG");
 
     /** ADR-004: o consumidor so conhece o evento publicado, nao a outbox nem a transacao de conclusao. */
     @ArchTest

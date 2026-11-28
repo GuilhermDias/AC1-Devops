@@ -17,6 +17,8 @@
         .abas button.ativa { font-weight: bold; border-bottom: 3px solid #1a5fb4; }
         .paginacao { display: flex; gap: 12px; align-items: center; margin-top: 12px; }
         .paginacao button, td button { width: auto; margin: 0; }
+        .recomendacao blockquote { margin: 0 0 12px; padding: 8px 12px; border-left: 3px solid #1a5fb4; background: #f4f6f8; }
+        .trecho { white-space: pre-line; margin: 4px 0 0; }
         .nivel { font-weight: bold; }
     </style>
 </head>
@@ -95,7 +97,7 @@
         <h2>Colaboradores</h2>
         <table>
             <thead>
-            <tr><th>Id</th><th>Nome</th><th>E-mail</th><th>Cargo</th><th>Área</th><th>XP</th><th>Nível</th></tr>
+            <tr><th>Id</th><th>Nome</th><th>E-mail</th><th>Cargo</th><th>Área</th><th>XP</th><th>Nível</th><th></th></tr>
             </thead>
             <tbody>
             <tr v-for="c in colaboradores.items" :key="c.id">
@@ -106,6 +108,7 @@
                 <td>{{ c.area || '—' }}</td>
                 <td>{{ c.xpTotal }}</td>
                 <td class="nivel">{{ c.level }}</td>
+                <td><button :disabled="enviando" @click="recomendar(c)">Recomendar cursos (RAG)</button></td>
             </tr>
             </tbody>
         </table>
@@ -115,6 +118,25 @@
                 ({{ colaboradores.totalElements }} no total)</span>
             <button :disabled="colaboradores.page + 1 >= colaboradores.totalPages" @click="paginar(1)">Próxima</button>
         </div>
+
+        <p v-if="recomendando" role="status">Consultando os documentos institucionais para {{ recomendando }}.
+            Pode levar até um minuto…</p>
+        <section v-if="recomendacao" class="recomendacao" aria-live="polite">
+            <h2>Cursos recomendados para {{ recomendacao.nome }}</h2>
+            <p v-if="recomendacao.degraded" class="erro">Modo degradado: a recomendação por documentos está
+                indisponível.</p>
+            <ul>
+                <li v-for="c in recomendacao.cursosRecomendados" :key="c.courseId">{{ c.title }}</li>
+            </ul>
+            <p>{{ recomendacao.justificativa }}</p>
+            <template v-if="recomendacao.fontes.length">
+                <h3>Fontes</h3>
+                <blockquote v-for="(f, i) in recomendacao.fontes" :key="i">
+                    <strong>{{ f.documento }}</strong>
+                    <p class="trecho">{{ f.trecho }}</p>
+                </blockquote>
+            </template>
+        </section>
     </section>
 
     <section v-if="aba === 'cursos'">
@@ -178,7 +200,9 @@ createApp({
             colaboradores: { items: [], page: 0, totalPages: 0, totalElements: 0 },
             cursos: [],
             formCurso: { ...CURSO_VAZIO },
-            editando: ''
+            editando: '',
+            recomendando: '',
+            recomendacao: null
         }
     },
     methods: {
@@ -239,6 +263,7 @@ createApp({
             }
         },
         abrir(aba) {
+            this.recomendacao = null;
             this.aba = aba;
             this.editando = '';
             this.formCurso = { ...CURSO_VAZIO };
@@ -263,6 +288,18 @@ createApp({
                 this.novoColaborador = { ...COLABORADOR_VAZIO };
                 this.aviso = criado.name + ' cadastrado com o id ' + criado.id;
                 await this.listarColaboradores(this.colaboradores.page);
+            });
+        },
+        recomendar(colaborador) {
+            this.recomendacao = null;
+            this.recomendando = colaborador.name;
+            return this.executar(async () => {
+                try {
+                    const resposta = await this.request('/colaboradores/' + colaborador.id + '/recomendacoes-rag', { method: 'POST' });
+                    this.recomendacao = { ...resposta, nome: colaborador.name };
+                } finally {
+                    this.recomendando = '';
+                }
             });
         },
         async listarCursos() {
