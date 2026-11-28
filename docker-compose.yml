@@ -111,6 +111,12 @@ services:
     build: services/ml-service
     container_name: ac1devops-ml-service
     restart: unless-stopped
+    environment:
+      # A API confere a cada 10 s se o retreino (RF05) publicou um modelo novo no volume, e o troca
+      # sem reiniciar. O worker de treino deve montar o mesmo volume (docs/arquitetura/contratos-rf02.md).
+      ML_RELOAD_INTERVAL: "10"
+    volumes:
+      - ml_modelos:/srv/modelos
     networks:
       - app_net
 
@@ -223,6 +229,7 @@ volumes:
   pgadmin_data:
   rabbitmq_data:
   ollama_data:
+  ml_modelos:
 
 networks:
   app_net:
