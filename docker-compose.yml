@@ -78,7 +78,7 @@ services:
   # tem depends_on dele de proposito: sem IA, o Core sobe e responde no modo degradado.
   # ---------------------------------------------------------------------------
   ia-service:
-    build: labs/desafio-3/ia-service
+    build: services/ia-service
     container_name: ac1devops-ia-service
     restart: unless-stopped
     ports:

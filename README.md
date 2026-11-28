@@ -134,7 +134,7 @@ piso de cobertura JaCoCo) em todo push e Pull Request.
 | `GET` | `/iot/eventos` | Eventos recebidos dos dispositivos e o resultado do processamento | `200` |
 | `GET` | `/recomendacoes/students/{id}` | Recomendações de cursos; `degraded: true` indica a lista de populares, usada quando o serviço de IA não responde | `200`, `404` |
 
-Serviço de IA, na porta 8000 ([`labs/desafio-3/ia-service`](labs/desafio-3/ia-service/)):
+Serviço de IA, na porta 8000 ([`services/ia-service`](services/ia-service/)):
 
 | Método | Caminho | Descrição |
 |---|---|---|

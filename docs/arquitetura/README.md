@@ -61,8 +61,8 @@ A numeração é global, de ASR1 a ASR17.
 | **ASR4** — Mudar regra de gamificação sem tocar em persistência ou framework | Desafio 2 | Modificabilidade / S | Ports & Adapters só em `conquistas`, [ADR-002](adr/ADR-002-ports-and-adapters-em-conquistas.md) | [`BadgeAwardContract`](../../src/test/java/org/example/ac1devops/conquistas/internal/domain/BadgeAwardContract.java) nos dois adapters; [mutação da regra](evidencias/d2-mutacao-regra.txt); CI no GitHub, run #2: [lista de runs](evidencias/img/d2-ci-verde.png), [etapas do job](evidencias/img/d2-ci-etapas.png) | **Atendido** |
 | **ASR5** — Regra de gamificação testável sem Spring nem banco | Desafio 2 | Testabilidade / S | Domínio puro com adapter em memória; ArchUnit na fronteira, [ADR-002](adr/ADR-002-ports-and-adapters-em-conquistas.md) | [`BadgeAwardInMemoryTest`](../../src/test/java/org/example/ac1devops/conquistas/internal/domain/BadgeAwardInMemoryTest.java); [violação barrada](evidencias/d2-archunit-violacao.txt); CI no GitHub, run #2: [lista de runs](evidencias/img/d2-ci-verde.png), [etapas do job](evidencias/img/d2-ci-etapas.png) | **Atendido** |
 | **ASR6** — Indisponibilidade da IA não bloqueia o Core | Desafio 3 | Tolerância a falhas e Desempenho / R, P | Timeout, circuit breaker e fallback, [ADR-003](adr/ADR-003-servico-python-de-ia.md) | [`RecomendacaoEndpointIntegrationTest`](../../src/test/java/org/example/ac1devops/web/RecomendacaoEndpointIntegrationTest.java); [roteiro](evidencias/d3-roteiro.txt) e prints ([no ar](evidencias/img/d3-02-core-com-ia.png), [fora do ar](evidencias/img/d3-03-core-ia-fora.png), [fluxo essencial](evidencias/img/d3-04-fluxo-essencial.png)); [falhas simuladas](evidencias/d3-falhas-simuladas.txt) | **Atendido** |
-| **ASR7** — IA publicada e escalada sem o Core | Desafio 3 | Deploy independente e Escalabilidade / +, P | Serviço Python independente, [ADR-003](adr/ADR-003-servico-python-de-ia.md) | [`Dockerfile`](../../labs/desafio-3/ia-service/Dockerfile); job `ia-service` no [`ci.yml`](../../.github/workflows/ci.yml) | **Parcial:** imagem própria demonstrada e serviço parado sem parar o Core ([print](evidencias/img/d3-03-core-ia-fora.png)); job `ia-service` verde no GitHub ([run #4](evidencias/img/d3-06-ci-dois-jobs.png), [pytest](evidencias/img/d3-07-ci-pytest.png)); **escala sem teste de carga** |
-| **ASR8** — Contrato HTTP/JSON verificável pelos dois lados | Desafio 3 | Interoperabilidade / + | Contrato versionado, [ADR-003](adr/ADR-003-servico-python-de-ia.md) | [`contract/`](../../labs/desafio-3/ia-service/contract/), usado por [`test_api.py`](../../labs/desafio-3/ia-service/tests/test_api.py) e [`IaRecommendationAdapterTest`](../../src/test/java/org/example/ac1devops/recomendacao/internal/adapter/http/IaRecommendationAdapterTest.java) | **Atendido** |
+| **ASR7** — IA publicada e escalada sem o Core | Desafio 3 | Deploy independente e Escalabilidade / +, P | Serviço Python independente, [ADR-003](adr/ADR-003-servico-python-de-ia.md) | [`Dockerfile`](../../services/ia-service/Dockerfile); job `ia-service` no [`ci.yml`](../../.github/workflows/ci.yml) | **Parcial:** imagem própria demonstrada e serviço parado sem parar o Core ([print](evidencias/img/d3-03-core-ia-fora.png)); job `ia-service` verde no GitHub ([run #4](evidencias/img/d3-06-ci-dois-jobs.png), [pytest](evidencias/img/d3-07-ci-pytest.png)); **escala sem teste de carga** |
+| **ASR8** — Contrato HTTP/JSON verificável pelos dois lados | Desafio 3 | Interoperabilidade / + | Contrato versionado, [ADR-003](adr/ADR-003-servico-python-de-ia.md) | [`contract/`](../../services/ia-service/contract/), usado por [`test_api.py`](../../services/ia-service/tests/test_api.py) e [`IaRecommendationAdapterTest`](../../src/test/java/org/example/ac1devops/recomendacao/internal/adapter/http/IaRecommendationAdapterTest.java) | **Atendido** |
 | **ASR9** — Conclusão independente dos consumidores | Desafio 4 | Tolerância a falhas, Disponibilidade, Latência e Desacoplamento / R, P, S | Consumidor fora da transação, depois do commit, [ADR-004](adr/ADR-004-eventos-com-outbox-transacional.md) | [`CourseCompletionIntegrationTest`](../../src/test/java/org/example/ac1devops/web/CourseCompletionIntegrationTest.java); [falhas simuladas](evidencias/d4-falhas-simuladas.txt); [PostgreSQL](evidencias/d4-postgres.txt); prints ([conclusão com o canal fora](evidencias/img/d4-01-conclusao-canal-fora.png), [evento pendente](evidencias/img/d4-02-evento-pendente.png), [CI](evidencias/img/d4-06-ci-verde.png)) | **Atendido** |
 | **ASR10** — Conclusão e recompensa atômicas e exatamente uma vez | Desafio 4 | Consistência / R | Transação única, `@Version` e restrição única, [ADR-004](adr/ADR-004-eventos-com-outbox-transacional.md) | [`CourseCompletionIntegrationTest`](../../src/test/java/org/example/ac1devops/web/CourseCompletionIntegrationTest.java); [PostgreSQL](evidencias/d4-postgres.txt): 0 alunos com XP divergente; [repetição sem novo XP](evidencias/img/d4-04-recuperado.png) | **Atendido** |
 | **ASR11** — Nenhum evento confirmado se perde | Desafio 4 | Recuperabilidade / R | Outbox transacional, novas tentativas e reenvio manual, [ADR-004](adr/ADR-004-eventos-com-outbox-transacional.md) | [`CourseCompletionIntegrationTest`](../../src/test/java/org/example/ac1devops/web/CourseCompletionIntegrationTest.java); [PostgreSQL](evidencias/d4-postgres.txt): queda forçada e 1.601 de 1.601 notificações; prints ([queda](evidencias/img/d4-03-queda-processo.png), [recuperação](evidencias/img/d4-04-recuperado.png)) | **Atendido** em uma réplica; várias réplicas sem teste |
@@ -824,7 +824,7 @@ carga variável e podem ficar indisponíveis sem impedir as operações essencia
 
 | RF | Estado | Classes / endpoints reais | Efeito deste desafio |
 |---|---|---|---|
-| **RF03 — Recomendação inteligente** | **Existe, com regra simulada.** | Core: `GET /recomendacoes/students/{id}` → `RecomendacaoController` → `RecomendacaoApi` → `RecommendationService` → `RecommendationPort` ← `IaRecommendationAdapter`. Serviço: `POST /recomendacoes` | Módulo novo `recomendacao` e serviço novo em [`labs/desafio-3/ia-service`](../../labs/desafio-3/ia-service/). |
+| **RF03 — Recomendação inteligente** | **Existe, com regra simulada.** | Core: `GET /recomendacoes/students/{id}` → `RecomendacaoController` → `RecomendacaoApi` → `RecommendationService` → `RecommendationPort` ← `IaRecommendationAdapter`. Serviço: `POST /recomendacoes` | Módulo novo `recomendacao` e serviço novo em [`services/ia-service`](../../services/ia-service/). |
 | **RF04 — Assistente educacional** | **Parcial.** Só no serviço, com resposta simulada. | Serviço: `POST /assistente`. O Core ainda não consome. | Define a fronteira; a integração fica para quando houver necessidade. |
 
 A regra de recomendação é determinística: cursos do nível do aluno, depois dos níveis seguintes, sem repetir os
@@ -952,7 +952,7 @@ C4Container
 
 **Protocolo:** HTTP/JSON síncrono, com connect timeout de 300 ms e read timeout de 800 ms. Sem resposta dentro do
 limite, o Core usa a lista de populares. Os contratos estão em
-[`contract/`](../../labs/desafio-3/ia-service/contract/). O endereço vem de `IA_SERVICE_URL`.
+[`contract/`](../../services/ia-service/contract/). O endereço vem de `IA_SERVICE_URL`.
 
 Prometheus e Grafana foram entregues no [Desafio 6](#desafio-6--cicd-e-observabilidade) e estão omitidos aqui para destacar a mudança.
 
@@ -969,7 +969,7 @@ lentidão do serviço não bloqueiam o fluxo essencial, e as recomendações seg
 | 4 | Regra degradada sem Spring | `mvnw.cmd test -Dtest=RecommendationServiceTest` | 3 testes com portas falsas, em 0,01 s. |
 | 5 | Os testes detectam a quebra | Remover o fallback ou criar em `ranking` uma dependência de `recomendacao` | Build **falha nos dois casos**: [`d3-falhas-simuladas.txt`](evidencias/d3-falhas-simuladas.txt). |
 | 6 | Contrato nos dois lados | `pytest` e `IaRecommendationAdapterTest` | Os mesmos JSON são verificados contra o serviço real e pelo stub. |
-| 7 | Serviço em Python | `cd labs\desafio-3\ia-service`, `pip install -r requirements-dev.txt`, `pytest` | **12 testes verdes**. |
+| 7 | Serviço em Python | `cd services\ia-service`, `pip install -r requirements-dev.txt`, `pytest` | **12 testes verdes**. |
 | 8 | Roteiro manual, com a imagem real | Comandos abaixo | Tabela abaixo e [`d3-roteiro.txt`](evidencias/d3-roteiro.txt). |
 | 9 | Stack completa | `docker compose up -d --build` | App, PostgreSQL e serviço sobem juntos: `degraded: false` e, depois de parar o serviço, `degraded: true`, com XP em 200. Testado em portas alternativas, porque a 5432 está ocupada nesta máquina. |
 | 10 | Build completo | `mvnw.cmd -B clean verify` | **101 testes**, 0 falhas. **100%** de cobertura: linhas 334/334, branches 32/32. |
@@ -1025,7 +1025,7 @@ Comandos em PowerShell, na raiz do projeto. Usa o banco H2 e as portas 8000 e 80
 
 ```powershell
 # Terminal 1: sobe o servico de IA
-docker build -t ia-service:lab labs/desafio-3/ia-service
+docker build -t ia-service:lab services/ia-service
 docker run -d --rm --name ia-service -p 8000:8000 ia-service:lab
 curl.exe -s http://localhost:8000/health
 
@@ -1048,7 +1048,7 @@ curl.exe -s -o NUL -w "Ranking: HTTP %{http_code} em %{time_total}s`n" http://lo
 
 # Opcional: servico lento. Primeiro direto (5 s) e depois pelo Core (depois de 30 s, 5 vezes)
 docker run -d --rm --name ia-service -e IA_DELAY_MS=5000 -p 8000:8000 ia-service:lab
-curl.exe -s -o NUL -w "Direto: %{time_total}s`n" -X POST http://localhost:8000/recomendacoes -H "Content-Type: application/json" --data-binary "@labs/desafio-3/ia-service/contract/recomendacoes-requisicao.json"
+curl.exe -s -o NUL -w "Direto: %{time_total}s`n" -X POST http://localhost:8000/recomendacoes -H "Content-Type: application/json" --data-binary "@services/ia-service/contract/recomendacoes-requisicao.json"
 curl.exe -s -o NUL -w "Pelo Core: %{time_total}s`n" http://localhost:8080/recomendacoes/students/1
 docker stop ia-service
 ```
@@ -1880,7 +1880,7 @@ Comandos em PowerShell, na raiz do projeto. Usa as portas 1883, 3000, 8000, 8080
 # Terminal 1: sobe Prometheus, Grafana, Mosquitto e o servico de IA, e gera o jar
 docker compose -f observabilidade\docker-compose.yml up -d
 docker compose up -d mosquitto
-docker build -t ia-service:lab labs/desafio-3/ia-service
+docker build -t ia-service:lab services/ia-service
 docker run -d --rm --name ia-service -p 8000:8000 ia-service:lab
 .\mvnw.cmd -B package -DskipTests
 
@@ -2098,7 +2098,7 @@ O nível Deployment está no [item 8 do Desafio 6](#desafio-6--cicd-e-observabil
 |---|---|---|
 | **D1** | [`progression`](../../src/main/java/org/example/ac1devops/progression/), [`ranking`](../../src/main/java/org/example/ac1devops/ranking/), [`ModularArchitectureTest`](../../src/test/java/org/example/ac1devops/architecture/ModularArchitectureTest.java) | [`archunit-violacao.txt`](evidencias/archunit-violacao.txt), [`jacoco-antes.csv`](evidencias/jacoco-antes.csv), [`jacoco-depois.csv`](evidencias/jacoco-depois.csv), prints [`d1-ci-*`](evidencias/img/d1-ci-verde.png) |
 | **D2** | [`conquistas`](../../src/main/java/org/example/ac1devops/conquistas/), [`BadgeAwardContract`](../../src/test/java/org/example/ac1devops/conquistas/internal/domain/BadgeAwardContract.java), [`concorrencia_xp.py`](../../labs/desafio-2/concorrencia_xp.py) | [`d2-archunit-violacao.txt`](evidencias/d2-archunit-violacao.txt), [`d2-mutacao-regra.txt`](evidencias/d2-mutacao-regra.txt), [`d2-concorrencia.txt`](evidencias/d2-concorrencia.txt), prints [`d2-ci-*`](evidencias/img/d2-ci-verde.png) |
-| **D3** | [`ia-service`](../../labs/desafio-3/ia-service/), [`recomendacao`](../../src/main/java/org/example/ac1devops/recomendacao/) | [`d3-roteiro.txt`](evidencias/d3-roteiro.txt), [`d3-falhas-simuladas.txt`](evidencias/d3-falhas-simuladas.txt), prints [`d3-*`](evidencias/img/d3-01-ia-health.png) |
+| **D3** | [`ia-service`](../../services/ia-service/), [`recomendacao`](../../src/main/java/org/example/ac1devops/recomendacao/) | [`d3-roteiro.txt`](evidencias/d3-roteiro.txt), [`d3-falhas-simuladas.txt`](evidencias/d3-falhas-simuladas.txt), prints [`d3-*`](evidencias/img/d3-01-ia-health.png) |
 | **D4** | [`cursos`](../../src/main/java/org/example/ac1devops/cursos/), [`notificacoes`](../../src/main/java/org/example/ac1devops/notificacoes/), [`carga_conclusoes.py`](../../labs/desafio-4/carga_conclusoes.py) | [`d4-postgres.txt`](evidencias/d4-postgres.txt), [`d4-falhas-simuladas.txt`](evidencias/d4-falhas-simuladas.txt), prints [`d4-*`](evidencias/img/d4-01-conclusao-canal-fora.png) |
 | **D5** | [`iot`](../../src/main/java/org/example/ac1devops/iot/), [`labs/desafio-5`](../../labs/desafio-5/) | [`d5-fluxo-real.txt`](evidencias/d5-fluxo-real.txt), prints [`d5-*`](evidencias/img/d5-01-eventos-normais.png) |
 | **D6** | [`Jenkinsfile`](../../Jenkinsfile), [`observabilidade`](../../observabilidade/), [`labs/desafio-6`](../../labs/desafio-6/) | [`d6-observabilidade.txt`](evidencias/d6-observabilidade.txt), prints [`d6-*`](evidencias/img/d6-01-jenkins-verde.png) |

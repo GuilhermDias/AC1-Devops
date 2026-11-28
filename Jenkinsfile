@@ -73,7 +73,7 @@ pipeline {
             parallel {
                 stage('Servico de IA') {
                     steps {
-                        script { pytest('labs/desafio-3/ia-service') }
+                        script { pytest('services/ia-service') }
                     }
                 }
                 stage('Simulador IoT') {
@@ -94,7 +94,7 @@ pipeline {
 
     post {
         always {
-            junit testResults: 'target/surefire-reports/*.xml, labs/**/pytest-report.xml', allowEmptyResults: true
+            junit testResults: 'target/surefire-reports/*.xml, labs/**/pytest-report.xml, services/**/pytest-report.xml', allowEmptyResults: true
             archiveArtifacts artifacts: 'target/site/jacoco/**', allowEmptyArchive: true
         }
     }

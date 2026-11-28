@@ -55,7 +55,7 @@ class RecomendacaoEndpointIntegrationTest {
         IA.stubFor(post(urlEqualTo("/recomendacoes")).willReturn(aResponse()
                 .withHeader("Content-Type", "application/json")
                 .withBody(Files.readString(
-                        Path.of("labs/desafio-3/ia-service/contract/recomendacoes-resposta.json")))));
+                        Path.of("services/ia-service/contract/recomendacoes-resposta.json")))));
 
         try (HttpClient client = HttpClient.newHttpClient()) {
             long id = objectMapper.readTree(send(client, "POST", "/students", "{\"name\":\"Aluno IA\"}").body())

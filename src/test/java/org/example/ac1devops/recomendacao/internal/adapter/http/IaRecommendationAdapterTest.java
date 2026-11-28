@@ -32,7 +32,7 @@ import org.junit.jupiter.api.Test;
  */
 class IaRecommendationAdapterTest {
 
-    private static final Path CONTRACT = Path.of("labs/desafio-3/ia-service/contract");
+    private static final Path CONTRACT = Path.of("services/ia-service/contract");
     private static final Duration READ_TIMEOUT = Duration.ofMillis(300);
     private static final StudentProfile PROFILE = new StudentProfile(7L, Level.PRATA);
 

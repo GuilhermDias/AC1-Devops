@@ -60,7 +60,7 @@ jobs:
     timeout-minutes: 10
     defaults:
       run:
-        working-directory: labs/desafio-3/ia-service
+        working-directory: services/ia-service
 
     steps:
       - name: Checkout
@@ -71,7 +71,7 @@ jobs:
         with:
           python-version: '3.14'
           cache: pip
-          cache-dependency-path: labs/desafio-3/ia-service/requirements*.txt
+          cache-dependency-path: services/ia-service/requirements*.txt
 
       - name: Instalar dependencias
         run: pip install -r requirements-dev.txt
