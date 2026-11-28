@@ -71,7 +71,7 @@ histórico, sem endpoint de consulta. Colaborador que ainda não foi avaliado: `
 | Regra de referência (`regra-v1`) | Pontuação de 0 a 1: 60% média das notas, 25% anos de experiência (teto de 15) e 15% XP (teto de 2000). Abaixo de 0,40 é `BASICO`, abaixo de 0,70 é `INTERMEDIARIO`, e o resto é `AVANCADO` |
 
 A regra de referência é a mesma que rotula o dataset sintético, então concorda com o modelo na grande maioria
-dos casos. O Core espera o ML por até 800 ms (conexão: 300 ms). Com 50% de falhas nas últimas 10 chamadas
+dos casos. Latência sob carga, métricas e alertas: [rnf01-desempenho.md](rnf01-desempenho.md). O Core espera o ML por até 800 ms (conexão: 300 ms). Com 50% de falhas nas últimas 10 chamadas
 (no mínimo 5), o circuito abre por 30 s e o Core responde direto pela regra, sem esperar.
 
 | Propriedade | Padrão | Efeito |

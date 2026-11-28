@@ -187,7 +187,8 @@ Contratos do RF01 (cadastro e consulta de colaboradores e cursos):
 [`contratos-rf01.md`](docs/arquitetura/contratos-rf01.md).
 
 Contratos do RF02 (classificação de competência por ML, e a interface de retreino para o RF05):
-[`contratos-rf02.md`](docs/arquitetura/contratos-rf02.md).
+[`contratos-rf02.md`](docs/arquitetura/contratos-rf02.md). Desempenho sob 300 usuários simultâneos (RNF01):
+[`rnf01-desempenho.md`](docs/arquitetura/rnf01-desempenho.md).
 
 Serviço de IA, na porta 8000 ([`services/ia-service`](services/ia-service/)):
 
