@@ -3,9 +3,11 @@ import AppShell from './components/AppShell.js';
 import EmptyState from './components/EmptyState.js';
 import Toast from './components/Toast.js';
 import ColaboradoresPage from './pages/ColaboradoresPage.js';
+import CursosPage from './pages/CursosPage.js';
 
 const PAGES = [
-    { path: '/colaboradores', label: 'Colaboradores', icon: 'Users', component: ColaboradoresPage }
+    { path: '/colaboradores', label: 'Colaboradores', icon: 'Users', component: ColaboradoresPage },
+    { path: '/cursos', label: 'Cursos', icon: 'BookOpen', component: CursosPage }
 ];
 
 const parseHash = () => {
