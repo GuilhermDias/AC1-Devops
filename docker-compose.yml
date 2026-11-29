@@ -140,9 +140,14 @@ services:
     depends_on:
       rabbitmq:
         condition: service_healthy
-    # O healthcheck da imagem confere a API na porta 8000, que o worker nao abre.
+    # O healthcheck da imagem confere a API na porta 8000, que o worker nao abre. Aqui, healthy = conexao TCP
+    # estabelecida (estado 01) com o RabbitMQ (5672 = 0x1628), lida do kernel, sem abrir conexao nova no broker.
     healthcheck:
-      disable: true
+      test: ["CMD-SHELL", "cat /proc/net/tcp /proc/net/tcp6 | awk '$$3 ~ /:1628$$/ && $$4 == \"01\" {ok=1} END {exit !ok}'"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 30s
     networks:
       - app_net
 
@@ -158,6 +163,8 @@ services:
       CORE_URL: http://app:8080
       ML_SERVICE_URL: http://ml-service:8000
       IA_SERVICE_URL: http://ia-service:8000
+      # Origem do front, liberada no CORS.
+      FRONT_ORIGIN: http://localhost:8080
     ports:
       - "8081:8081"
     healthcheck:

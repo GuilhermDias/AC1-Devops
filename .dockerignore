@@ -3,7 +3,6 @@ target
 .idea
 .vscode
 *.iml
-evidencias
 .env
 .env.example
 labs

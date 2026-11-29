@@ -80,4 +80,4 @@ AC1-DevOps,org.example.ac1devops.dto,CreateStudentRequestDTO,0,6,0,0,0,1,0,1,0,1
 AC1-DevOps,org.example.ac1devops.dto,StudentResponseDTO,0,18,0,0,0,1,0,1,0,1
 ```
 
-Relatório HTML navegável (para print): `evidencias/jacoco-report/index.html`
+Relatório HTML navegável (para print): `docs/ac1/evidencias/jacoco-report/index.html`
