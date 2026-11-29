@@ -8,6 +8,7 @@ import org.example.ac1devops.treinamentos.internal.TreinamentoService;
 import org.springframework.amqp.AmqpRejectAndDontRequeueException;
 import org.springframework.amqp.core.Message;
 import org.springframework.amqp.rabbit.annotation.RabbitListener;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.ObjectMapper;
@@ -15,8 +16,12 @@ import tools.jackson.databind.ObjectMapper;
 /**
  * Consome {@code ml.training.status} (RF05). O ack sai so depois do commit da atualizacao. Uma mensagem
  * ilegivel vai para a DLQ, sem nova tentativa: repeti-la daria o mesmo erro.
+ *
+ * <p>Desligado nos testes ({@code treinamentos.status.consumidor.enabled=false}), que nao tem broker: um
+ * {@code @RabbitListener} sobe com o contexto retomado do cache mesmo com auto-startup desligado.
  */
 @Component
+@ConditionalOnProperty(name = "treinamentos.status.consumidor.enabled", havingValue = "true", matchIfMissing = true)
 public class StatusDoTreinamentoListener {
 
     private final TreinamentoService treinamentos;

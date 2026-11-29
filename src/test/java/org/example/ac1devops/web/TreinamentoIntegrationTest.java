@@ -14,6 +14,7 @@ import java.nio.file.Path;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
+import org.example.ac1devops.treinamentos.internal.TreinamentoService;
 import org.example.ac1devops.treinamentos.internal.adapter.amqp.StatusDoTreinamentoListener;
 import org.example.ac1devops.treinamentos.internal.persistence.EnvioStatus;
 import org.example.ac1devops.treinamentos.internal.persistence.MensagemOutboxEntity;
@@ -27,6 +28,7 @@ import org.springframework.amqp.core.MessageProperties;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.context.ApplicationContext;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.node.ObjectNode;
@@ -48,17 +50,28 @@ class TreinamentoIntegrationTest {
     private int port;
 
     @Autowired
-    private StatusDoTreinamentoListener listener;
+    private TreinamentoService treinamentos;
 
     @Autowired
     private MensagemOutboxRepository outbox;
 
+    @Autowired
+    private ApplicationContext context;
+
     private final ObjectMapper objectMapper = new ObjectMapper();
     private HttpClient client;
+    /** O mesmo que o @RabbitListener chamaria; o bean nao existe nos testes, que nao tem broker. */
+    private StatusDoTreinamentoListener listener;
 
     @BeforeEach
     void setUp() {
         client = HttpClient.newHttpClient();
+        listener = new StatusDoTreinamentoListener(treinamentos, objectMapper);
+    }
+
+    @Test
+    void semBrokerNosTestesOConsumidorDeStatusNaoECriado() {
+        assertThat(context.getBeanNamesForType(StatusDoTreinamentoListener.class)).isEmpty();
     }
 
     @AfterEach
