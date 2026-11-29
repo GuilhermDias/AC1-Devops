@@ -13,6 +13,7 @@ import org.example.ac1devops.progression.api.StudentNotFoundException;
 import org.example.ac1devops.progression.api.StudentUpdateConflictException;
 import org.example.ac1devops.ranking.api.InvalidRankingQueryException;
 import org.example.ac1devops.recomendacaorag.api.IngestaoIndisponivelException;
+import org.example.ac1devops.treinamentos.api.TreinamentoNotFoundException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.validation.FieldError;
@@ -25,7 +26,8 @@ import org.springframework.web.method.annotation.HandlerMethodValidationExceptio
 public class ApiExceptionHandler {
 
     @ExceptionHandler({StudentNotFoundException.class, ColaboradorNotFoundException.class,
-            CourseNotFoundException.class, CourseEventNotFoundException.class, CompetenciaNotFoundException.class})
+            CourseNotFoundException.class, CourseEventNotFoundException.class, CompetenciaNotFoundException.class,
+            TreinamentoNotFoundException.class})
     public ResponseEntity<Map<String, String>> handleNotFound(RuntimeException exception) {
         return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("message", exception.getMessage()));
     }

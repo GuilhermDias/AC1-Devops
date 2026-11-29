@@ -1,0 +1,7 @@
+{
+  "treinamentoId": 12,
+  "status": "FALHOU",
+  "versao": "logreg-sintetico-t12",
+  "metricas": null,
+  "erro": "versao deve ter de 1 a 50 caracteres: ''"
+}

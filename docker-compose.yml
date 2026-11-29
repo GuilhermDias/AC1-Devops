@@ -77,6 +77,8 @@ services:
       IA_SERVICE_URL: http://ia-service:8000
       # RF02: sem depends_on de proposito. Sem o ML, a classificacao usa a regra de referencia.
       ML_SERVICE_URL: http://ml-service:8000
+      # RF05/RNF02: sem depends_on do RabbitMQ de proposito. Fora do ar, o pedido de treino fica na outbox.
+      RABBITMQ_HOST: rabbitmq
       MQTT_URL: tcp://mosquitto:1883
       # Sem depends_on do Ollama de proposito: sem ele, o RAG responde no modo degradado (ADR-009).
       OLLAMA_BASE_URL: http://ollama:11434
@@ -117,6 +119,30 @@ services:
       ML_RELOAD_INTERVAL: "10"
     volumes:
       - ml_modelos:/srv/modelos
+    networks:
+      - app_net
+
+  # ---------------------------------------------------------------------------
+  # Worker de retreino (RF05, ADR-011): mesma imagem e mesmo volume do ml-service, outro processo, para o
+  # treino nao disputar CPU com /classificar (RNF01). Consome ml.training.requests e publica o status em
+  # ml.training.status. As credenciais do RabbitMQ vem do .env.example.
+  # ---------------------------------------------------------------------------
+  ml-worker:
+    <<: *env
+    build: services/ml-service
+    container_name: ac1devops-ml-worker
+    restart: unless-stopped
+    command: ["python", "-m", "app.worker"]
+    environment:
+      RABBITMQ_HOST: rabbitmq
+    volumes:
+      - ml_modelos:/srv/modelos
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+    # O healthcheck da imagem confere a API na porta 8000, que o worker nao abre.
+    healthcheck:
+      disable: true
     networks:
       - app_net
 

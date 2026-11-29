@@ -114,8 +114,11 @@ números da avaliação**. Id, nome, e-mail, cargo e área do colaborador não s
 
 ## Retreino do modelo: interface para o RF05
 
-O RF05 e o RNF02 retreinam este classificador, que é o único modelo de ML do projeto. A parte do serviço de ML
-que o retreino precisa já está pronta e testada. O que falta é a solicitação, a fila e o acompanhamento.
+O RF05 e o RNF02 retreinam este classificador, que é o único modelo de ML do projeto.
+
+> **Implementado** seguindo o roteiro abaixo: endpoints e mensagens em [contratos-rf05.md](contratos-rf05.md), decisão
+> no [ADR-011](adr/ADR-011-retreino-por-fila-com-worker-separado.md). Esta seção fica como registro da interface
+> combinada.
 
 ### O que já existe
 
@@ -135,7 +138,7 @@ Validado no compose: um container separado, com a mesma imagem e o mesmo volume,
 `logreg-sintetico-t1`. A API passou a usar essa versão em 10 s, sem reiniciar, e a classificação seguinte do Core
 saiu com `modelVersion: logreg-sintetico-t1`.
 
-### O que falta (roteiro sugerido; as decisões são do RF05)
+### Roteiro combinado (implementado no RF05)
 
 1. **Core, módulo `treinamentos`**: solicitação com id, status (`PENDENTE` → `EM_ANDAMENTO` → `CONCLUIDO` ou
    `FALHOU`), versão, métricas, erro e datas. Endpoints `POST /modelos/treinamentos` (`202`),
@@ -156,6 +159,8 @@ saiu com `modelVersion: logreg-sintetico-t1`.
      command: ["python", "-m", "app.worker"]
      environment:
        RABBITMQ_URL: amqp://${RABBITMQ_DEFAULT_USER}:${RABBITMQ_DEFAULT_PASS}@rabbitmq:5672/
+       # No compose final, o worker usa <<: *env e RABBITMQ_HOST: o ${...} acima so seria preenchido com
+       # um .env na raiz, e nao com o .env.example.
      volumes:
        - ml_modelos:/srv/modelos
      depends_on:

@@ -29,7 +29,7 @@ class ModularArchitectureTest {
 
     static final List<String> MODULES = List.of(
             "progression", "ranking", "conquistas", "recomendacao", "cursos", "notificacoes", "iot",
-            "recomendacaorag", "competencias");
+            "recomendacaorag", "competencias", "treinamentos");
 
     private static String module(String name) {
         return ROOT + "." + name + "..";
@@ -102,6 +102,8 @@ class ModularArchitectureTest {
             .layer("RecomendacaoRagInternal").definedBy(internal("recomendacaorag"))
             .layer("CompetenciasApi").definedBy(api("competencias"))
             .layer("CompetenciasInternal").definedBy(internal("competencias"))
+            .layer("TreinamentosApi").definedBy(api("treinamentos"))
+            .layer("TreinamentosInternal").definedBy(internal("treinamentos"))
             .layer("Config").definedBy(ROOT + ".config..")
             .whereLayer("Web").mayNotBeAccessedByAnyLayer()
             .whereLayer("Config").mayNotBeAccessedByAnyLayer()
@@ -114,6 +116,7 @@ class ModularArchitectureTest {
             .whereLayer("IotInternal").mayNotBeAccessedByAnyLayer()
             .whereLayer("RecomendacaoRagInternal").mayNotBeAccessedByAnyLayer()
             .whereLayer("CompetenciasInternal").mayNotBeAccessedByAnyLayer()
+            .whereLayer("TreinamentosInternal").mayNotBeAccessedByAnyLayer()
             .whereLayer("ProgressionApi").mayOnlyBeAccessedByLayers(
                     "Web", "ProgressionInternal", "RankingApi", "RankingInternal", "ConquistasInternal",
                     "RecomendacaoInternal", "CursosApi", "CursosInternal", "NotificacoesInternal",
@@ -127,7 +130,8 @@ class ModularArchitectureTest {
             .whereLayer("NotificacoesApi").mayOnlyBeAccessedByLayers("Web", "NotificacoesInternal")
             .whereLayer("IotApi").mayOnlyBeAccessedByLayers("Web", "IotInternal")
             .whereLayer("RecomendacaoRagApi").mayOnlyBeAccessedByLayers("Web", "RecomendacaoRagInternal")
-            .whereLayer("CompetenciasApi").mayOnlyBeAccessedByLayers("Web", "CompetenciasInternal");
+            .whereLayer("CompetenciasApi").mayOnlyBeAccessedByLayers("Web", "CompetenciasInternal")
+            .whereLayer("TreinamentosApi").mayOnlyBeAccessedByLayers("Web", "TreinamentosInternal");
 
     @ArchTest
     static final ArchRule progressionNaoConheceOutrosModulos = noClasses()
@@ -135,7 +139,7 @@ class ModularArchitectureTest {
             .should().dependOnClassesThat().resideInAnyPackage(
                     module("ranking"), module("conquistas"), module("recomendacao"),
                     module("cursos"), module("notificacoes"), module("iot"), module("recomendacaorag"),
-                    module("competencias"))
+                    module("competencias"), module("treinamentos"))
             .because("os outros modulos dependem de progression (pela api e por eventos), nunca o contrario");
 
     @ArchTest
@@ -150,7 +154,8 @@ class ModularArchitectureTest {
     @ArchTest
     static void nadaDependeDosAdapters(JavaClasses classes) {
         for (String name : List.of(
-                "conquistas", "recomendacao", "notificacoes", "iot", "recomendacaorag", "competencias")) {
+                "conquistas", "recomendacao", "notificacoes", "iot", "recomendacaorag", "competencias",
+                "treinamentos")) {
             noClasses()
                     .that().resideOutsideOfPackage(internal(name) + "adapter..")
                     .should().dependOnClassesThat().resideInAPackage(internal(name) + "adapter..")
@@ -186,6 +191,25 @@ class ModularArchitectureTest {
                     "java.net.http..", "org.springframework.web.client..", "org.springframework.http..",
                     "io.github.resilience4j..")
             .because("o restante do modulo conhece so a ClassificacaoPort");
+
+    /**
+     * RF05, RNF02 e ADR-011: o retreino e assincrono e opcional. Nem o fluxo essencial nem a classificacao (RF02)
+     * dependem dele, entao o broker ou o worker fora do ar nao os alcanca.
+     */
+    @ArchTest
+    static final ArchRule ninguemDependeDeTreinamentos = noClasses()
+            .that().resideInAnyPackage(module("progression"), module("ranking"), module("conquistas"),
+                    module("cursos"), module("notificacoes"), module("iot"), module("competencias"),
+                    module("recomendacao"), module("recomendacaorag"))
+            .should().dependOnClassesThat().resideInAPackage(module("treinamentos"))
+            .because("so o web usa a API de treinamentos");
+
+    /** ADR-011: so o adapter amqp de treinamentos conhece o RabbitMQ; trocar o broker nao afeta o restante. */
+    @ArchTest
+    static final ArchRule soOAdapterDeTreinamentosConheceAmqp = noClasses()
+            .that().resideOutsideOfPackage(internal("treinamentos") + "adapter.amqp..")
+            .should().dependOnClassesThat().resideInAnyPackage("org.springframework.amqp..", "com.rabbitmq..")
+            .because("a outbox e o servico conhecem so a porta PublicadorDeMensagens");
 
     /** ADR-004: quem conclui o curso nao conhece os consumidores do evento. */
     @ArchTest

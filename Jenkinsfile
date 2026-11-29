@@ -76,6 +76,12 @@ pipeline {
                         script { pytest('services/ia-service') }
                     }
                 }
+                // Inclui o worker de retreino (RF05): tests/test_worker.py.
+                stage('Servico de ML') {
+                    steps {
+                        script { pytest('services/ml-service') }
+                    }
+                }
                 stage('Simulador IoT') {
                     steps {
                         script { pytest('labs/desafio-5/simulador') }
