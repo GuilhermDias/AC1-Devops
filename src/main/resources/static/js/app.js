@@ -2,8 +2,10 @@ import { computed, createApp, nextTick, ref } from 'vue';
 import AppShell from './components/AppShell.js';
 import EmptyState from './components/EmptyState.js';
 import Toast from './components/Toast.js';
+import ColaboradoresPage from './pages/ColaboradoresPage.js';
 
 const PAGES = [
+    { path: '/colaboradores', label: 'Colaboradores', icon: 'Users', component: ColaboradoresPage }
 ];
 
 const parseHash = () => {
