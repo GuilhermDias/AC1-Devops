@@ -24,3 +24,16 @@ Sem o Mosquitto, o Core sobe normalmente e tenta reconectar periodicamente.
 
 O front chama a API em `http://localhost:8081/api`. Ao rodar só o Core (`./mvnw spring-boot:run`), suba também o gateway
 (`./mvnw -f gateway/pom.xml spring-boot:run`). A origem liberada no CORS vem de `FRONT_ORIGIN`.
+
+## Estrutura do front
+
+Em `src/main/resources/static/`, sem build: Vue 3, Lucide e Inter vêm de CDN, com as versões do Vue e do Lucide fixadas no
+import map do `index.html`. Por isso o navegador precisa de internet.
+
+| Caminho | Conteúdo |
+|---|---|
+| `css/` | `tokens.css` (variáveis), `base.css` e `components.css` |
+| `js/app.js` | Bootstrap e rotas por hash |
+| `js/api.js` | Único ponto que chama a API: gateway, timeout e mensagens de erro |
+| `js/components/` | Componentes reutilizáveis |
+| `js/pages/` | Uma página por funcionalidade |

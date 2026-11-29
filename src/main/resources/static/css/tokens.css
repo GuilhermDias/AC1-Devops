@@ -1,0 +1,53 @@
+:root {
+    --bg: #F7F7F8;
+    --surface: #FFFFFF;
+    --border: #E4E4E7;
+    /* Borda de controles: a --border não atinge os 3:1 que o AA pede para campos. */
+    --border-control: #8E8E96;
+    --text: #18181B;
+    --text-muted: #71717A;
+    --hover: #F4F4F5;
+
+    --accent: #2563EB;
+    --accent-hover: #1D4ED8;
+    --accent-soft: #EFF6FF;
+
+    --pending: #92400E;
+    --pending-bg: #FFFBEB;
+    --running: #1D4ED8;
+    --running-bg: #EFF6FF;
+    --success: #166534;
+    --success-bg: #F0FDF4;
+    --danger: #B91C1C;
+    --danger-bg: #FEF2F2;
+    --degraded: #3F3F46;
+    --degraded-bg: #F4F4F5;
+
+    --font: 'Inter', system-ui, sans-serif;
+    --mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+    --fs-12: 12px;
+    --fs-14: 14px;
+    --fs-16: 16px;
+    --fs-20: 20px;
+    --fs-24: 24px;
+
+    --s1: 4px;
+    --s2: 8px;
+    --s3: 12px;
+    --s4: 16px;
+    --s5: 20px;
+    --s6: 24px;
+    --s8: 32px;
+    --s10: 40px;
+    --s12: 48px;
+
+    --radius: 6px;
+    --shadow: 0 8px 24px rgb(24 24 27 / 0.14);
+    --ease: 150ms ease;
+    --sidebar: 232px;
+    --content: 1200px;
+}
+
+@media (max-width: 1024px) {
+    :root { --sidebar: 56px; }
+}
