@@ -190,6 +190,10 @@ Contratos do RF02 (classificação de competência por ML, e a interface de retr
 [`contratos-rf02.md`](docs/arquitetura/contratos-rf02.md). Desempenho sob 300 usuários simultâneos (RNF01):
 [`rnf01-desempenho.md`](docs/arquitetura/rnf01-desempenho.md).
 
+Contratos do RF05 (acompanhamento do retreino do modelo, aceito mesmo com o ML fora do ar, RNF02):
+[`contratos-rf05.md`](docs/arquitetura/contratos-rf05.md). O worker de treino é o serviço `ml-worker` do compose, e o
+roteiro manual está na [seção da AF](docs/arquitetura/README.md#af--rf05-e-rnf02-retreino-do-modelo-por-fila).
+
 Serviço de IA, na porta 8000 ([`services/ia-service`](services/ia-service/)):
 
 | Método | Caminho | Descrição |

@@ -1,0 +1,62 @@
+RF05 e RNF02 - fluxo real no docker compose, 2026-11-29 (Windows 11, Docker Desktop)
+Servicos: postgres, rabbitmq, ml-service, ml-worker e app (Core em http://localhost:8080)
+
+=== 1. Worker parado: o pedido e aceito e fica PENDENTE ===
+> docker compose stop ml-worker
+> curl.exe -s -i -X POST http://localhost:8080/modelos/treinamentos
+HTTP/1.1 202
+Location: /modelos/treinamentos/1
+{"id":1,"status":"PENDENTE","versao":"logreg-sintetico-t1","amostras":3000,"semente":42,"metricas":null,"erro":null,"solicitadoEm":"2026-11-29T17:33:15.934693Z","iniciadoEm":null,"finalizadoEm":null}
+
+> Invoke-RestMethod -Method Post -Uri http://localhost:8080/modelos/treinamentos -ContentType application/json -Body '{}'
+segundo: 2 PENDENTE
+
+> select id, status, attempts, last_error from treinamento_outbox order by id
+ id |  status   | attempts | last_error
+----+-----------+----------+------------
+  1 | PUBLICADA |        1 |
+  2 | PUBLICADA |        1 |
+
+> docker exec ac1devops-rabbitmq rabbitmqctl list_queues name messages consumers
+name                      messages  consumers
+ml.training.requests      2         0
+ml.training.requests.dlq  0         0
+ml.training.status        0         1        <- o Core
+ml.training.status.dlq    0         0
+
+=== 2. Worker de volta: PENDENTE -> EM_ANDAMENTO -> CONCLUIDO ===
+> docker compose start ml-worker
+> Invoke-RestMethod http://localhost:8080/modelos/treinamentos
+id status    versao              acuracia iniciadoEm                  finalizadoEm
+-- ------    ------              -------- ----------                  ------------
+ 2 CONCLUIDO logreg-sintetico-t2   0,9733 2026-11-29T17:33:47.811810Z 2026-11-29T17:33:47.826788Z
+ 1 CONCLUIDO logreg-sintetico-t1   0,9733 2026-11-29T17:33:47.681183Z 2026-11-29T17:33:47.799967Z
+
+> docker logs ac1devops-ml-worker
+INFO:     __main__: Aguardando solicitacoes em ml.training.requests
+INFO:     __main__: Treinamento 1 iniciado (versao logreg-sintetico-t1, 3000 amostras)
+INFO:     __main__: Treinamento 1 concluido: {'acuracia': 0.9733, 'amostras': 3000}
+INFO:     __main__: Treinamento 2 iniciado (versao logreg-sintetico-t2, 3000 amostras)
+INFO:     __main__: Treinamento 2 concluido: {'acuracia': 0.9733, 'amostras': 3000}
+(nesta execucao o logger ainda se chamava __main__; depois passou a app.worker)
+
+=== 3. A API usa a versao nova sem reiniciar (ate ML_RELOAD_INTERVAL = 10 s) ===
+> GET http://localhost:8000/health (dentro do container ml-service)
+{"status":"ok","modelVersion":"logreg-sintetico-t2"}
+> docker logs ac1devops-ml-service | Select-String "Modelo trocado"
+INFO:     app.recarga: Modelo trocado de logreg-sintetico-v1 para logreg-sintetico-t2
+(t1 e t2 foram publicados dentro do mesmo intervalo de 10 s: a API foi direto para o ultimo)
+
+=== 4. RabbitMQ parado: o pedido continua aceito e fica na outbox ===
+> docker compose stop rabbitmq
+> curl.exe -s -w "HTTP %{http_code} em %{time_total}s" -X POST http://localhost:8080/modelos/treinamentos
+{"id":3,"status":"PENDENTE","versao":"logreg-sintetico-t3",...}
+HTTP 202 em 0.169107s
+> curl.exe -s http://localhost:8080/actuator/health
+{"groups":["liveness","readiness"],"status":"UP"}
+> select id, status, attempts, last_error from treinamento_outbox where id = 3
+  3 | PENDENTE |        1 | java.net.SocketTimeoutException: Connect timed out
+
+> docker compose start rabbitmq   (17:34:3x)
+treinamento 3 -> CONCLUIDO em 14:35:12 (hora local)
+  3 | PUBLICADA |        4          <- publicada na 4a tentativa, sem intervencao manual

@@ -51,7 +51,7 @@ ficam em [`evidencias/img/`](evidencias/img/), com o prefixo do desafio (`d1-`, 
 
 ## Matriz cumulativa de ASRs
 
-A numeração é global, de ASR1 a ASR17.
+A numeração é global, de ASR1 a ASR18.
 
 | ASR | Desafio de origem | RNF / FURPS+ | Decisão / ADR | Evidência | Status |
 |---|---|---|---|---|---|
@@ -72,6 +72,7 @@ A numeração é global, de ASR1 a ASR17.
 | **ASR15** — Nenhum artefato sai sem passar pelos gates | Desafio 6 | Testabilidade e Confiabilidade / S, R | Esteira única com estágios por componente, [ADR-006](adr/ADR-006-esteira-unica-e-observabilidade.md) | [`Jenkinsfile`](../../Jenkinsfile); [build #2 no Jenkins](evidencias/img/d6-01-jenkins-verde.png): [189 testes, 0 falhas](evidencias/img/d6-02a-jenkins-testes.png), gate de 100%; [artefatos](evidencias/img/d6-02b-jenkins-artefatos.png) | **Atendido**; a interrupção por um gate com falha não foi provocada dentro do Jenkins |
 | **ASR16** — ASRs de execução observáveis em operação | Desafio 6 | Observabilidade e Desempenho / S, P | Métricas por ASR, Prometheus e Grafana, [ADR-006](adr/ADR-006-esteira-unica-e-observabilidade.md) | [`ObservabilityIntegrationTest`](../../src/test/java/org/example/ac1devops/web/ObservabilityIntegrationTest.java); [fluxo real](evidencias/d6-observabilidade.txt). Após derrubar o serviço de IA, a taxa de fallback sobe de 0% para 100% (print d6-05a) e o alerta FallbackDaIaAlto dispara (d6-05b); na medição por script, com 20 respostas da IA e depois 112 de fallback, o Prometheus calculou 90,8% na janela de 1 minuto em que as duas fases ainda se misturavam (84,8% no total acumulado). Prints ([painel](evidencias/img/d6-04-grafana-painel.png), [fallback](evidencias/img/d6-05a-fallback.png), [alerta](evidencias/img/d6-05b-alerta.png)) | **Atendido** |
 | **ASR17** — Operação reproduzível a partir do repositório | Desafio 6 | Recuperabilidade / R | Configurações versionadas e compose próprio, [ADR-006](adr/ADR-006-esteira-unica-e-observabilidade.md) | [`observabilidade/`](../../observabilidade/); [fluxo real](evidencias/d6-observabilidade.txt): recriado do zero; [Prometheus](evidencias/img/d6-03-prometheus-alvos.png) | **Atendido** para a observabilidade; o job do Jenkins é criado manualmente |
+| **ASR18** — Pedido de treino aceito e não perdido com o ML ou o broker fora do ar (RF05 e RNF02 da AF) | AF | Disponibilidade e Recuperabilidade / R | Outbox + RabbitMQ (fila durável, confirms e DLQ) + worker em container próprio, [ADR-011](adr/ADR-011-retreino-por-fila-com-worker-separado.md) | [`TreinamentoIntegrationTest`](../../src/test/java/org/example/ac1devops/web/TreinamentoIntegrationTest.java) (broker fora do ar); [`test_worker.py`](../../services/ml-service/tests/test_worker.py); [fluxo real](evidencias/rf05-fluxo-real.txt): `202` com o worker e com o broker parados, e `CONCLUIDO` ao voltarem; [contrato](contratos-rf05.md); prints `rf05-*` | **Atendido** em uma réplica; sem alerta de DLQ |
 
 ---
 
@@ -1934,6 +1935,145 @@ docker compose -f observabilidade\docker-compose.yml down
 
 ---
 
+## AF — RF05 e RNF02: retreino do modelo por fila
+
+> **RF05 (ML):** acompanhar o andamento das solicitações de treinamento do modelo.
+> **RNF02 (Disponibilidade):** aceitar solicitações de treinamento mesmo com o serviço de ML fora do ar.
+>
+> **Numeração:** este RF05 é o da AF; não confundir com o RF05 do Desafio 1 (perfil) nem com o do Desafio 4
+> (notificações). O modelo retreinado é o classificador de competências do RF02 da AF
+> ([contrato](contratos-rf02.md), [ADR-010](adr/ADR-010-classificacao-sincrona-com-modelo-em-memoria.md)).
+
+### 1. RF
+
+| RF | Estado | Onde |
+|---|---|---|
+| **RF05 — Acompanhar o treinamento** | **Existe.** | `POST /modelos/treinamentos` (`202`), `GET /modelos/treinamentos/{id}` e `GET /modelos/treinamentos` → `TreinamentoController` → `TreinamentosApi`. Status `PENDENTE → EM_ANDAMENTO → CONCLUIDO \| FALHOU`, vindo do worker por `ml.training.status`. Contrato: [contratos-rf05.md](contratos-rf05.md) |
+
+### 2 e 3. RNF e ASR
+
+| ASR | RNF de origem | Como altera a arquitetura (uma frase) |
+|---|---|---|
+| **ASR18 — Pedido de treino aceito e não perdido com o ML ou o broker fora do ar** | RNF02: Disponibilidade e Recuperabilidade | Altera a **comunicação e os dados**: o pedido vira uma mensagem durável, gravada na outbox na mesma transação da solicitação e entregue por fila a um worker em outro container. |
+
+O RNF01 (p95 da classificação) não gera ASR novo aqui, mas restringe a decisão: o treino não pode rodar no processo
+da API. O RNF03 também restringe: o treino usa só dados sintéticos.
+
+### 4 a 7. RPC, decisão e ADR
+
+- **RPC7** (ML em Python) e **RPC10** (broker tem custo): o RabbitMQ já estava no compose, e esta é a primeira
+  mensagem do Core com consumidor em outro processo e em outra linguagem, o **gatilho B1** do
+  [ADR-004](adr/ADR-004-eventos-com-outbox-transacional.md).
+- **Decisão:** a outbox do ADR-004 passa a publicar no RabbitMQ (`ml.training.requests`: durável, mensagem
+  persistente, publisher confirm e DLQ), e um worker `pika` em container próprio treina, publica o modelo no volume
+  e devolve o status. Alternativas (REST síncrono, publicar sem outbox, worker na API, Kafka) e trade-offs:
+  **[ADR-011](adr/ADR-011-retreino-por-fila-com-worker-separado.md)**.
+- **Fronteiras no ArchUnit:** `ninguemDependeDeTreinamentos` e `soOAdapterDeTreinamentosConheceAmqp`, além do módulo
+  em `MODULES` e nas camadas.
+
+### 8. C4 (Container, só o que muda)
+
+```mermaid
+C4Container
+  title RF05 e RNF02 — retreino por fila
+
+  Person(usuario, "Usuário")
+  System_Boundary(plataforma, "Plataforma") {
+    Container(core, "Core API", "Spring Boot — módulo treinamentos", "Solicitação + outbox na mesma transação")
+    ContainerDb(db, "PostgreSQL", "treinamentos_modelo, treinamento_outbox")
+    Container(broker, "RabbitMQ", "ml.training.requests / ml.training.status + DLQs", "Filas duráveis")
+    Container(worker, "ml-worker", "Python, pika — ADR-011", "prefetch 1; ack depois do status")
+    Container(ml, "ml-service", "FastAPI — ADR-010", "Recarrega o modelo a cada 10 s")
+    ContainerDb(vol, "Volume ml_modelos", "classificador.joblib")
+  }
+
+  Rel(usuario, core, "POST 202 / GET status", "HTTP")
+  Rel(core, db, "Grava solicitação e mensagem", "JDBC, 1 transação")
+  Rel(core, broker, "Relay publica; consome status", "AMQP, confirms")
+  Rel(broker, worker, "Solicitação", "AMQP")
+  Rel(worker, vol, "Publica o modelo", "os.replace")
+  Rel(ml, vol, "Lê a versão nova")
+```
+
+### 9. Evidência
+
+| Verificação | Resultado |
+|---|---|
+| Worker parado | `POST` `202` com `PENDENTE`; 2 mensagens em `ml.training.requests`, 0 consumidores |
+| Worker de volta | `CONCLUIDO` com acurácia 0,9733 em cerca de 0,1 s; `GET /health` foi de `logreg-sintetico-v1` para `logreg-sintetico-t2` sem reiniciar |
+| RabbitMQ parado | `202` em 0,17 s, Core `UP`, outbox `PENDENTE` com o erro; com o broker de volta, publicada na 4ª tentativa e `CONCLUIDO` |
+| Testes | 356 no Core (100% de linhas e branches): `TreinamentoIntegrationTest` (broker fora do ar de verdade, porta 1), `TreinamentoOutboxRelayTest`, `RabbitPublicadorTest`, `CicloDoTreinamentoTest`; 15 do worker no pytest (`test_worker.py`), no CI e no Jenkins |
+
+Saída completa: [`rf05-fluxo-real.txt`](evidencias/rf05-fluxo-real.txt).
+
+#### Roteiro manual
+
+Comandos em PowerShell, na raiz do projeto. Usa as portas 8080 (Core), 8081 (gateway), 15672 (painel do RabbitMQ) e
+5433 (PostgreSQL). Na primeira vez, o `--build` leva alguns minutos.
+
+```powershell
+# Terminal 1: sobe o necessario (sem o Ollama) e PARA o worker
+docker compose up -d --build --wait postgres rabbitmq ml-service ml-worker app gateway
+docker compose stop ml-worker
+
+# Pedido com o worker parado: 202 e PENDENTE (print rf05-01)
+$r = curl.exe -s -i -X POST http://localhost:8080/modelos/treinamentos; $r
+$id = ($r[-1] | ConvertFrom-Json).id; "Treinamento $id"
+Invoke-RestMethod "http://localhost:8080/modelos/treinamentos/$id" | Format-List id,status,versao,solicitadoEm,iniciadoEm
+
+# A mensagem esta na fila duravel, sem consumidor (print rf05-02)
+# Abra http://localhost:15672/#/queues (usuario e senha: ac1devops) ou:
+docker exec ac1devops-rabbitmq rabbitmqctl list_queues name messages consumers
+
+# Sobe o worker de novo e acompanha o status ate CONCLUIDO (print rf05-03)
+docker compose start ml-worker
+do { Start-Sleep 2; $t = Invoke-RestMethod "http://localhost:8080/modelos/treinamentos/$id"; "$(Get-Date -Format T) $($t.status)" } until ($t.status -in 'CONCLUIDO','FALHOU')
+$t | Format-List id,status,versao,metricas,erro,iniciadoEm,finalizadoEm
+docker logs ac1devops-ml-worker --tail 4
+
+# Em ate 10 s, a API usa a versao nova, sem reiniciar (print rf05-04)
+Start-Sleep 10
+curl.exe -s http://localhost:8081/ml/health; ""
+docker logs ac1devops-ml-service 2>&1 | Select-String "Modelo trocado" | Select-Object -Last 1
+
+# Opcional, RNF02 com o broker fora do ar: 202, Core UP e mensagem PENDENTE na outbox (print rf05-05)
+docker compose stop rabbitmq
+curl.exe -s -w "`nHTTP %{http_code} em %{time_total}s`n" -X POST http://localhost:8080/modelos/treinamentos
+curl.exe -s http://localhost:8080/actuator/health; ""
+Start-Sleep 4
+docker exec ac1devops-postgres psql -U postgres -d ac1devops_db -c "select id, status, attempts, left(last_error, 60) as erro from treinamento_outbox order by id desc limit 1"
+docker compose start rabbitmq
+# Em ate cerca de 1 minuto a mensagem sai, e o ultimo treinamento chega a CONCLUIDO:
+Start-Sleep 60; Invoke-RestMethod http://localhost:8080/modelos/treinamentos | Select-Object -First 1 | Format-List id,status,versao
+
+# Ao terminar:
+docker compose stop gateway app ml-worker ml-service rabbitmq
+```
+
+Prints a tirar (em `evidencias/img/`):
+
+| Print | O que mostrar |
+|---|---|
+| `rf05-01-post-202-worker-parado.png` | `HTTP/1.1 202`, `Location` e o corpo com `PENDENTE`, logo depois do `docker compose stop ml-worker` |
+| `rf05-02-fila-sem-consumidor.png` | Painel do RabbitMQ (aba *Queues*): `ml.training.requests` com mensagem *Ready* e 0 consumidores, e as DLQs |
+| `rf05-03-status-concluido.png` | O laço indo de `PENDENTE` a `CONCLUIDO`, com `metricas` e as datas, e o log do worker |
+| `rf05-04-health-nova-versao.png` | `GET /ml/health` com `modelVersion: logreg-sintetico-t<id>` e o log `Modelo trocado de ... para ...` |
+| `rf05-05-broker-fora-202.png` | Opcional: `202` com o RabbitMQ parado, `status: UP` e a linha `PENDENTE` da outbox com o erro |
+
+#### Limites desta evidência
+
+- **Uma máquina e uma réplica:** Core, broker e worker na mesma máquina; várias réplicas do Core ou do worker não
+  foram testadas.
+- **Treino curto:** com 3000 amostras sintéticas, o treino leva frações de segundo, e o estado `EM_ANDAMENTO` quase
+  não aparece no laço. Ele é verificado pelo `TreinamentoIntegrationTest` e pelo log do worker.
+- **Sem alerta de DLQ nem de outbox acumulada**, e sem limpeza da tabela `treinamento_outbox`.
+- **Volume persistente:** o modelo publicado continua no `ml_modelos` entre reinícios. Para voltar ao
+  `logreg-sintetico-v1`, veja os cuidados em [contratos-rf02.md](contratos-rf02.md#retreino-do-modelo-interface-para-o-rf05).
+- **Na primeira subida desta medição**, o RabbitMQ falhou uma vez com `.erlang.cookie: eacces` num volume já
+  existente e subiu normalmente na segunda tentativa, sem mudança no volume.
+
+---
+
 ## Síntese final: decisões levadas para a PoC da AF
 
 **Em uma frase:** um Monólito Modular em Spring Boot, com hexagonal só onde a regra muda ou a dependência falha, um serviço Python opcional para IA, eventos
@@ -1978,6 +2118,7 @@ Os enunciados reaproveitam números. A tabela mostra o significado de cada um, e
 | RF05 | D4 | Notificações | Existe, com canal simulado |
 | — | D4 | Eventos de conclusão de atividades | Existe |
 | RF06 | D5 | Receber eventos IoT | Existe, com dispositivo simulado |
+| RF05 | AF | Acompanhar o treinamento do modelo (com o RNF02) | Existe: [contrato](contratos-rf05.md), [ADR-011](adr/ADR-011-retreino-por-fila-com-worker-separado.md) |
 | RF-EVO | D1 | Cursos e recompensas | Cursos: catálogo fixo, sem gestão. Recompensa: XP. Moedas: não existem |
 
 ### C4 final
@@ -2131,7 +2272,7 @@ A equipe de 6 desenvolvedores da RPC2 é a premissa usada nas decisões de arqui
 |---|---|
 | Repositório | <https://github.com/GuilhermDias/AC1-Devops> |
 | Branch da entrega | `feature/b1-architecture-lab` |
-| ADRs | [ADR-001](adr/ADR-001-estilo-arquitetural-core.md), [ADR-002](adr/ADR-002-ports-and-adapters-em-conquistas.md), [ADR-003](adr/ADR-003-servico-python-de-ia.md), [ADR-004](adr/ADR-004-eventos-com-outbox-transacional.md), [ADR-005](adr/ADR-005-iot-com-mqtt-e-gateway.md), [ADR-006](adr/ADR-006-esteira-unica-e-observabilidade.md) |
+| ADRs | [ADR-001](adr/ADR-001-estilo-arquitetural-core.md), [ADR-002](adr/ADR-002-ports-and-adapters-em-conquistas.md), [ADR-003](adr/ADR-003-servico-python-de-ia.md), [ADR-004](adr/ADR-004-eventos-com-outbox-transacional.md), [ADR-005](adr/ADR-005-iot-com-mqtt-e-gateway.md), [ADR-006](adr/ADR-006-esteira-unica-e-observabilidade.md), [ADR-009](adr/ADR-009-rag-com-spring-ai-e-pgvector.md), [ADR-010](adr/ADR-010-classificacao-sincrona-com-modelo-em-memoria.md), [ADR-011](adr/ADR-011-retreino-por-fila-com-worker-separado.md) |
 | Esteira | [`Jenkinsfile`](../../Jenkinsfile), [`.github/workflows/ci.yml`](../../.github/workflows/ci.yml) |
 | Observabilidade | [`observabilidade/`](../../observabilidade/) |
 | Laboratórios | [`labs/`](../../labs/) |
