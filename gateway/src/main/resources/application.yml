@@ -10,6 +10,15 @@ spring:
         webflux:
           # StripPrefix=1: o prefixo so existe no gateway. /api/students chega ao Core como /students,
           # e os contratos HTTP dos servicos nao mudam (RPC4).
+          # O front e servido pelo Core (8080) e chama a API pelo gateway (8081): outra origem.
+          # Um OPTIONS de preflight e respondido aqui e nao chega aos servicos.
+          globalcors:
+            cors-configurations:
+              '[/**]':
+                allowed-origins: ${FRONT_ORIGIN:http://localhost:8080}
+                allowed-methods: [GET, POST, PUT]
+                allowed-headers: [Content-Type]
+                max-age: 3600
           default-filters:
             - StripPrefix=1
           routes:

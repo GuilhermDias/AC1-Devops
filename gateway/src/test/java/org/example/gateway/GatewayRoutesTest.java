@@ -5,6 +5,7 @@ import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.DynamicPropertyRegistry;
@@ -69,12 +70,56 @@ class GatewayRoutesTest {
         assertThat(call("GET", "/students").statusCode()).isEqualTo(404);
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"GET", "POST", "PUT"})
+    void preflightDaOrigemDoFrontEhRespondidoPeloGateway(String method) throws Exception {
+        HttpResponse<String> response = preflight("http://localhost:8080", method);
+
+        assertThat(response.statusCode()).isEqualTo(200);
+        assertThat(response.headers().firstValue("Access-Control-Allow-Origin")).contains("http://localhost:8080");
+        assertThat(response.headers().firstValue("Access-Control-Allow-Methods").orElse("")).contains(method);
+        assertThat(response.body()).isEmpty();
+    }
+
+    @Test
+    void preflightDeOutraOrigemEhRecusado() throws Exception {
+        assertThat(preflight("http://outro.example", "POST").statusCode()).isEqualTo(403);
+    }
+
+    @Test
+    void preflightDeMetodoNaoUsadoPeloFrontEhRecusado() throws Exception {
+        assertThat(preflight("http://localhost:8080", "DELETE").statusCode()).isEqualTo(403);
+    }
+
+    @Test
+    void respostaDaRotaLevaOCabecalhoDaOrigemUmaUnicaVez() throws Exception {
+        HttpRequest request = HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api/students"))
+                .header("Origin", "http://localhost:8080").build();
+
+        HttpResponse<String> response = CLIENT.send(request, HttpResponse.BodyHandlers.ofString());
+
+        assertThat(response.body()).isEqualTo("core GET /students");
+        assertThat(response.headers().allValues("Access-Control-Allow-Origin"))
+                .containsExactly("http://localhost:8080");
+    }
+
     @Test
     void healthRespondeNoProprioGateway() throws Exception {
         HttpResponse<String> response = call("GET", "/actuator/health");
 
         assertThat(response.statusCode()).isEqualTo(200);
         assertThat(response.body()).contains("UP");
+    }
+
+    private HttpResponse<String> preflight(String origin, String method) throws Exception {
+        HttpRequest request = HttpRequest.newBuilder(
+                        URI.create("http://localhost:" + port + "/api/modelos/treinamentos"))
+                .header("Origin", origin)
+                .header("Access-Control-Request-Method", method)
+                .header("Access-Control-Request-Headers", "content-type")
+                .method("OPTIONS", HttpRequest.BodyPublishers.noBody())
+                .build();
+        return CLIENT.send(request, HttpResponse.BodyHandlers.ofString());
     }
 
     private HttpResponse<String> call(String method, String path) throws Exception {
