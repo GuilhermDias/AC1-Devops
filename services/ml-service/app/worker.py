@@ -21,7 +21,8 @@ import pika
 
 from app import modelo
 
-log = logging.getLogger(__name__)
+# Nome fixo: com python -m app.worker, __name__ seria "__main__" no log.
+log = logging.getLogger("app.worker")
 
 # Mesmos nomes e argumentos do Core (treinamentos.internal.Filas e adapter.amqp.FilasConfig).
 FILA_SOLICITACOES = "ml.training.requests"
