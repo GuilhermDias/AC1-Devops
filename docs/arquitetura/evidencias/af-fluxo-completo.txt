@@ -13,10 +13,11 @@ Observacoes:
    Com os modelos carregados, 4 de 4 pedidos responderam em 5,6 a 6,9 s com degraded=false; o ultimo esta na secao 8.
 2. O treino dura dezenas de milissegundos: EM_ANDAMENTO nao aparece numa consulta por segundo. O log do worker e
    iniciadoEm mostram que ele passou por esse estado.
-3. Na secao 9, o worker saiu com socket.gaierror (o nome do broker some do DNS quando o container para), e o
-   restart do compose o recuperou (5 reinicios). O unhealthy dessa secao pode vir da saida do processo, e nao do
-   healthcheck. O comando do healthcheck foi testado a parte: exit 0 no worker conectado e exit 1 em um container sem
-   conexao com o broker.
+3. As secoes 9 e 10 foram refeitas as 20:47 do mesmo dia, na stack padrao (containers ac1devops-*), com a correcao do
+   worker e o front do PR #15. As secoes 0 a 8 sao da primeira execucao, as 19:17, e nao foram repetidas.
+   Na primeira execucao da secao 9, o worker saiu com socket.gaierror (o nome do broker some do DNS quando o container
+   para) e reiniciou 5 vezes pelo restart do compose, sem perder o pedido. Com a correcao, o mesmo erro ocorreu 11
+   vezes e o worker seguiu no mesmo processo, com 0 reinicios; o unhealthy veio do healthcheck, com o container rodando.
 
 === [19:17:38] 0. Estado inicial: volumes e containers
 af-e2e_ml_modelos criado em 2026-11-29T22:16:39Z
@@ -131,31 +132,41 @@ $ POST http://localhost:8081/api/colaboradores/1/recomendacoes-rag
 HTTP 200 em 6.589870s
 {"colaboradorId":1,"cursosRecomendados":[{"courseId":"logica-programacao","title":"Logica de Programacao"},{"courseId":"fundamentos-git","title":"Fundamentos de Git"},{"courseId":"testes-unitarios","title":"Testes Unitarios"}],"justificativa":"O cargo de Analista de Qualidade, área Tecnologia, BRONZE, trabalha com times de tecnologia, portanto, recomendo cursos que sejam relevantes para essa área, como Lógica de Programação e Fundamentos de Git.","fontes":[{"documento":"catalogo-de-trilhas.md","trecho":"Catálogo de Trilhas - Trilha para Áreas Não Técnicas\nPara colaboradores de Recursos Humanos, Financeiro, Marketing, Comercial e Administrativo que trabalham com times de tecnologia. Cursos, em ordem: Lógica de Programação e Fundamentos de Git."},{"documento":"catalogo-de-trilhas.md","trecho":"Catálogo de Trilhas - Trilha de Qualidade\nPara analistas de qualidade, QA e testadores. Cursos, em ordem: Lógica de Programação, Testes Unitários e Integração e Entrega Contínuas. O foco é automatizar a verificação em cada entrega."}],"degraded":false}
 
-=== [19:20:05] 9. RNF02 com o RabbitMQ parado: pedido aceito, Core de pe
-af-e2e-rabbitmq
+=== [20:47:19] 9. RNF02 com o RabbitMQ parado: pedido aceito, Core de pe, worker reconecta sem reiniciar
+ml-worker: running, healthy, reinicios=0, iniciado em 2026-11-29T23:44:28.158059592Z
+$ docker stop ac1devops-rabbitmq
+ac1devops-rabbitmq
 $ POST http://localhost:8081/api/modelos/treinamentos {}
-HTTP 202 em 0.020665s
-{"id":2,"status":"PENDENTE","versao":"logreg-sintetico-t2","amostras":3000,"semente":42,"metricas":null,"erro":null,"solicitadoEm":"2026-11-29T22:20:06.996038Z","iniciadoEm":null,"finalizadoEm":null}
+HTTP 202 em 0.124953s
+{"id":1,"status":"PENDENTE","versao":"logreg-sintetico-t1","amostras":3000,"semente":42,"metricas":null,"erro":null,"solicitadoEm":"2026-11-29T23:47:20.604746Z","iniciadoEm":null,"finalizadoEm":null}
 GET /actuator/health do Core: HTTP 200
-(estado do ml-worker durante a queda: unhealthy; ver a observacao 3)
-af-e2e-rabbitmq
-$ GET http://localhost:8081/api/modelos/treinamentos/2 
-HTTP 200 em 0.012793s
-{"id":2,"status":"CONCLUIDO","versao":"logreg-sintetico-t2","amostras":3000,"semente":42,"metricas":{"acuracia":0.9733,"amostras":3000},"erro":null,"solicitadoEm":"2026-11-29T22:20:06.996038Z","iniciadoEm":"2026-11-29T22:20:27.772685Z","finalizadoEm":"2026-11-29T22:20:27.803844Z"}
-af-e2e-app	Up 3 minutes (healthy)
-af-e2e-gateway	Up 3 minutes (healthy)
-af-e2e-ia-service	Up 3 minutes (healthy)
-af-e2e-ml-service	Up 3 minutes (healthy)
-af-e2e-ml-worker	Up 14 seconds (healthy)
-af-e2e-ollama	Up 3 minutes (healthy)
-af-e2e-pgadmin	Up 3 minutes (healthy)
-af-e2e-postgres	Up 3 minutes (healthy)
-af-e2e-rabbitmq	Up 15 seconds (healthy)
+[20:48:15] com o broker fora:
+ml-worker: running, unhealthy, reinicios=0, iniciado em 2026-11-29T23:44:28.158059592Z
+$ GET http://localhost:8081/api/modelos/treinamentos/1 
+HTTP 200 em 0.057577s
+{"id":1,"status":"PENDENTE","versao":"logreg-sintetico-t1","amostras":3000,"semente":42,"metricas":null,"erro":null,"solicitadoEm":"2026-11-29T23:47:20.604746Z","iniciadoEm":null,"finalizadoEm":null}
+log do worker durante a queda (contagem):
+   1 Conexao com o RabbitMQ perdida; reconectando em 5 s
+  11 RabbitMQ indisponivel; nova tentativa em 5 s
+  11 socket.gaierror: [Errno -2] Name or service not known
+$ docker start ac1devops-rabbitmq
+ac1devops-rabbitmq
+$ GET http://localhost:8081/api/modelos/treinamentos/1 
+HTTP 200 em 0.011954s
+{"id":1,"status":"CONCLUIDO","versao":"logreg-sintetico-t1","amostras":3000,"semente":42,"metricas":{"acuracia":0.9733,"amostras":3000},"erro":null,"solicitadoEm":"2026-11-29T23:47:20.604746Z","iniciadoEm":"2026-11-29T23:48:43.602863Z","finalizadoEm":"2026-11-29T23:48:43.659855Z"}
+ml-worker: running, healthy, reinicios=0, iniciado em 2026-11-29T23:44:28.158059592Z
+name	messages	consumers
+ml.training.requests	0	1
+ml.training.requests.dlq	0	0
+ml.training.status	0	1
+ml.training.status.dlq	0	0
 
-=== 10. Front em navegador real (Chrome headless, http://localhost:8080), aba Treinamentos
-Worker parado, botao "Solicitar treinamento":
-  aviso: Treinamento 3 solicitado (PENDENTE)
-  linha: 3 | logreg-sintetico-t3 | PENDENTE | - | 29/11/2026, 19:20:57 | - | -
+=== 10. Front do PR #15 em navegador real (Chrome headless, http://localhost:8080)
+Paginas Colaboradores, Cursos, Competencias, Recomendacoes e Treinamentos abertas pelo menu, sem alerta de erro.
+Worker parado, "Solicitar treinamento" e confirmacao:
+  linha: 2 | logreg-sintetico-t2 | Pendente | - | agora | - | -
 Worker religado, sem recarregar a pagina:
-  linha: 3 | logreg-sintetico-t3 | CONCLUIDO | 97.33% | 29/11/2026, 19:20:57 | 29/11/2026, 19:21:02 | 29/11/2026, 19:21:02
-Todas as chamadas da API foram para localhost:8081. Fora da aba, nenhuma consulta de treinamento em 5 s.
+  linha: 2 | logreg-sintetico-t2 | Concluido | 97,33% | agora | agora | agora
+Intervalo entre consultas com pedido em curso: 3,0 a 3,1 s. Fora da pagina, nenhuma consulta em 5 s.
+Todas as chamadas da API foram para localhost:8081, sem resposta 4xx ou 5xx e sem erro no console.
+A pagina so consulta periodicamente enquanto ha pedido Pendente ou Em andamento.
