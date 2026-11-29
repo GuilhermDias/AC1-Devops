@@ -40,6 +40,11 @@ export default {
         items() { return this.people.data?.items; }
     },
     watch: {
+        // Depois de um envio recusado, os erros acompanham o que é digitado.
+        form: {
+            deep: true,
+            handler() { if (Object.keys(this.errors).length) this.errors = validate({ ...this.form, colaborador: this.selected }, RULES); }
+        },
         items() {
             const id = this.query.get('colaborador');
             if (!this.selected && this.items.some(c => String(c.id) === id)) this.select(id);

@@ -48,6 +48,13 @@ export default {
     computed: {
         dirty() { return Object.values(this.form).some(Boolean); }
     },
+    watch: {
+        // Depois de um envio recusado, os erros acompanham o que é digitado.
+        form: {
+            deep: true,
+            handler() { if (Object.keys(this.errors).length) this.errors = validate(this.form, RULES); }
+        }
+    },
     methods: {
         open(colaborador) {
             this.selected = colaborador;

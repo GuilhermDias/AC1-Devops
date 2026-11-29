@@ -64,7 +64,7 @@ export default {
             </EmptyState>
         </section>
         <div v-else class="stack">
-            <form id="form-recomendacao" class="panel panel-body form" novalidate @submit.prevent="generate">
+            <form id="form-recomendacao" class="panel panel-body form select-panel" novalidate @submit.prevent="generate">
                 <p v-if="people.data.truncated" class="notice">Exibindo {{ items.length }} de {{ people.data.total }} colaboradores.</p>
                 <ColaboradorSelect :model-value="selected" :items="items" :error="missing" :disabled="result.loading"
                                    @update:model-value="select" />

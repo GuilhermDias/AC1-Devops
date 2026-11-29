@@ -37,6 +37,13 @@ export default {
         editing() { return Boolean(this.original.courseId); },
         dirty() { return Object.keys(this.form).some(k => this.form[k] !== this.original[k]); }
     },
+    watch: {
+        // Depois de um envio recusado, os erros acompanham o que é digitado.
+        form: {
+            deep: true,
+            handler() { if (this.form && Object.keys(this.errors).length) this.errors = validate(this.form, RULES); }
+        }
+    },
     methods: {
         open(course = { courseId: '', title: '', xpReward: '' }) {
             this.original = { ...course, xpReward: String(course.xpReward) };
