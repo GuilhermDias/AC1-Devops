@@ -1,5 +1,7 @@
 """RF05: worker de retreino com um canal falso, que registra a ordem das chamadas ao broker."""
 import json
+import logging
+import socket
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -189,3 +191,116 @@ def test_parametros_da_url_ou_das_credenciais(monkeypatch):
     monkeypatch.setenv("RABBITMQ_DEFAULT_PASS", "segredo")
     parametros = worker.parametros()
     assert parametros.host == "rabbitmq" and parametros.credentials.username == "ac1devops"
+
+
+class BrokerFalso:
+    """Cada item de roteiro e o resultado de uma tentativa de conexao: uma excecao a lancar ou uma conexao."""
+
+    def __init__(self, *roteiro):
+        self.roteiro = list(roteiro)
+        self.tentativas = 0
+        self.esperas = []
+
+    def conectar(self):
+        resultado = self.roteiro[self.tentativas]
+        self.tentativas += 1
+        if isinstance(resultado, Exception):
+            raise resultado
+        return resultado
+
+    def executar(self):
+        worker.executar(self.conectar, self.esperas.append, max_tentativas=len(self.roteiro))
+
+
+class ConexaoFalsa:
+    """erro e lancado por consumir. KeyboardInterrupt, o padrao, encerra o laco."""
+
+    def __init__(self, erro=None):
+        self.erro = erro or KeyboardInterrupt()
+        self.consumida = False
+        self.fechada = False
+
+    def close(self):
+        self.fechada = True
+
+
+@pytest.fixture
+def consumir_falso(monkeypatch):
+    def consumir(conexao):
+        conexao.consumida = True
+        raise conexao.erro
+
+    monkeypatch.setattr(worker, "consumir", consumir)
+
+
+@pytest.mark.parametrize("erro", [
+    socket.gaierror(socket.EAI_NONAME, "Name or service not known"),
+    pika.exceptions.AMQPConnectionError("recusada"),
+], ids=["gaierror", "AMQPConnectionError"])
+def test_falha_ao_conectar_loga_dorme_e_tenta_de_novo(erro, consumir_falso, caplog):
+    conexao = ConexaoFalsa()
+    broker = BrokerFalso(erro, erro, conexao)
+
+    with caplog.at_level(logging.WARNING, logger="app.worker"):
+        broker.executar()
+
+    assert broker.tentativas == 3
+    assert broker.esperas == [worker.ESPERA_RECONEXAO] * 2
+    assert [r.getMessage() for r in caplog.records] == ["RabbitMQ indisponivel; nova tentativa em 5 s"] * 2
+    assert conexao.consumida
+
+
+@pytest.mark.parametrize("erro", [
+    pika.exceptions.AMQPError("queda"),
+    pika.exceptions.StreamLostError("queda"),
+    OSError("rede fora"),
+    socket.gaierror(socket.EAI_NONAME, "Name or service not known"),
+], ids=["AMQPError", "StreamLostError", "OSError", "gaierror"])
+def test_erro_durante_o_consumo_reconecta(erro, consumir_falso, caplog):
+    segunda = ConexaoFalsa()
+    broker = BrokerFalso(ConexaoFalsa(erro), segunda)
+
+    with caplog.at_level(logging.WARNING, logger="app.worker"):
+        broker.executar()
+
+    assert broker.tentativas == 2
+    assert broker.esperas == [worker.ESPERA_RECONEXAO]
+    assert [r.getMessage() for r in caplog.records] == ["Conexao com o RabbitMQ perdida; reconectando em 5 s"]
+    assert caplog.records[0].exc_info
+    assert segunda.consumida
+
+
+def test_max_tentativas_encerra_o_laco(consumir_falso):
+    broker = BrokerFalso(OSError("rede fora"), OSError("rede fora"))
+
+    broker.executar()
+
+    assert broker.tentativas == 2
+
+
+def test_interrupcao_fecha_a_conexao_e_encerra(consumir_falso):
+    conexao = ConexaoFalsa()
+    broker = BrokerFalso(conexao, ConexaoFalsa())
+
+    broker.executar()
+
+    assert conexao.fechada and broker.tentativas == 1 and broker.esperas == []
+
+
+def test_erro_de_programacao_nao_e_engolido(consumir_falso):
+    broker = BrokerFalso(ConexaoFalsa(ValueError("bug")))
+
+    with pytest.raises(ValueError):
+        broker.executar()
+
+
+def test_main_executa_sem_limite_com_os_parametros_do_ambiente(monkeypatch):
+    chamadas = []
+    monkeypatch.setenv("RABBITMQ_URL", "amqp://u:s@broker:5673/")
+    monkeypatch.setattr(pika, "BlockingConnection", lambda parametros: parametros.host)
+    monkeypatch.setattr(worker, "executar", lambda *args: chamadas.append(args))
+
+    worker.main()
+
+    [(conectar, dormir)] = chamadas
+    assert conectar() == "broker" and dormir is worker.time.sleep

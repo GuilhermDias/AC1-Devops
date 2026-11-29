@@ -113,24 +113,32 @@ def consumir(conexao):
     canal.start_consuming()
 
 
-def main():  # pragma: no cover - laco de conexao, exercitado no compose
-    logging.basicConfig(level=logging.INFO, format="%(levelname)s:     %(name)s: %(message)s")
-    while True:
+def executar(conectar, dormir, max_tentativas=None):
+    """Laco de conexao e consumo. max_tentativas limita as conexoes tentadas; None, o padrao, nao limita."""
+    tentativas = 0
+    while max_tentativas is None or tentativas < max_tentativas:
+        tentativas += 1
         try:
-            conexao = pika.BlockingConnection(parametros())
-        except pika.exceptions.AMQPConnectionError:
+            conexao = conectar()
+        # OSError: sem o RabbitMQ na rede do Docker, a resolucao de DNS lanca socket.gaierror fora do pika.
+        except (pika.exceptions.AMQPConnectionError, OSError):
             log.warning("RabbitMQ indisponivel; nova tentativa em %s s", ESPERA_RECONEXAO)
-            time.sleep(ESPERA_RECONEXAO)
+            dormir(ESPERA_RECONEXAO)
             continue
         try:
             consumir(conexao)
-        except pika.exceptions.AMQPError:
+        except (pika.exceptions.AMQPError, OSError):
             # Sem ack, a solicitacao em andamento volta para a fila e e refeita na reconexao.
             log.warning("Conexao com o RabbitMQ perdida; reconectando em %s s", ESPERA_RECONEXAO, exc_info=True)
-            time.sleep(ESPERA_RECONEXAO)
+            dormir(ESPERA_RECONEXAO)
         except KeyboardInterrupt:
             conexao.close()
             break
+
+
+def main():
+    logging.basicConfig(level=logging.INFO, format="%(levelname)s:     %(name)s: %(message)s")
+    executar(lambda: pika.BlockingConnection(parametros()), time.sleep)
 
 
 if __name__ == "__main__":  # pragma: no cover
