@@ -97,6 +97,7 @@ pelos dois lados em [`services/ml-service/contract/`](../../services/ml-service/
 | Treino falhou (ex.: versão inválida) | `EM_ANDAMENTO`, `FALHOU` com o erro; `nack` sem nova tentativa | `FALHOU`; mensagem na DLQ |
 | Mensagem ilegível | `nack` sem nova tentativa, sem status | Mensagem na DLQ |
 | Worker cai no meio | Sem ack | A mensagem volta para a fila e o treino é refeito |
+| RabbitMQ cai | Tenta de novo a cada 5 s | O worker reconecta sozinho se o RabbitMQ cair, inclusive em falha de DNS |
 | Status ilegível no Core | — | Vai para `ml.training.status.dlq` |
 
 A mensagem só leva os parâmetros do treino. O treino usa **apenas dados sintéticos** (`app/dados.py`): nenhum dado
