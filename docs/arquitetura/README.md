@@ -72,7 +72,7 @@ A numeração é global, de ASR1 a ASR18.
 | **ASR15** — Nenhum artefato sai sem passar pelos gates | Desafio 6 | Testabilidade e Confiabilidade / S, R | Esteira única com estágios por componente, [ADR-006](adr/ADR-006-esteira-unica-e-observabilidade.md) | [`Jenkinsfile`](../../Jenkinsfile); [build #2 no Jenkins](evidencias/img/d6-01-jenkins-verde.png): [189 testes, 0 falhas](evidencias/img/d6-02a-jenkins-testes.png), gate de 100%; [artefatos](evidencias/img/d6-02b-jenkins-artefatos.png) | **Atendido**; a interrupção por um gate com falha não foi provocada dentro do Jenkins |
 | **ASR16** — ASRs de execução observáveis em operação | Desafio 6 | Observabilidade e Desempenho / S, P | Métricas por ASR, Prometheus e Grafana, [ADR-006](adr/ADR-006-esteira-unica-e-observabilidade.md) | [`ObservabilityIntegrationTest`](../../src/test/java/org/example/ac1devops/web/ObservabilityIntegrationTest.java); [fluxo real](evidencias/d6-observabilidade.txt). Após derrubar o serviço de IA, a taxa de fallback sobe de 0% para 100% (print d6-05a) e o alerta FallbackDaIaAlto dispara (d6-05b); na medição por script, com 20 respostas da IA e depois 112 de fallback, o Prometheus calculou 90,8% na janela de 1 minuto em que as duas fases ainda se misturavam (84,8% no total acumulado). Prints ([painel](evidencias/img/d6-04-grafana-painel.png), [fallback](evidencias/img/d6-05a-fallback.png), [alerta](evidencias/img/d6-05b-alerta.png)) | **Atendido** |
 | **ASR17** — Operação reproduzível a partir do repositório | Desafio 6 | Recuperabilidade / R | Configurações versionadas e compose próprio, [ADR-006](adr/ADR-006-esteira-unica-e-observabilidade.md) | [`observabilidade/`](../../observabilidade/); [fluxo real](evidencias/d6-observabilidade.txt): recriado do zero; [Prometheus](evidencias/img/d6-03-prometheus-alvos.png) | **Atendido** para a observabilidade; o job do Jenkins é criado manualmente |
-| **ASR18** — Pedido de treino aceito e não perdido com o ML ou o broker fora do ar (RF05 e RNF02 da AF) | AF | Disponibilidade e Recuperabilidade / R | Outbox + RabbitMQ (fila durável, confirms e DLQ) + worker em container próprio, [ADR-011](adr/ADR-011-retreino-por-fila-com-worker-separado.md) | [`TreinamentoIntegrationTest`](../../src/test/java/org/example/ac1devops/web/TreinamentoIntegrationTest.java) (broker fora do ar); [`test_worker.py`](../../services/ml-service/tests/test_worker.py); [fluxo real](evidencias/rf05-fluxo-real.txt): `202` com o worker e com o broker parados, e `CONCLUIDO` ao voltarem; [contrato](contratos-rf05.md); prints `rf05-*` | **Atendido** em uma réplica; sem alerta de DLQ |
+| **ASR18** — Pedido de treino aceito e não perdido com o ML ou o broker fora do ar (RF05 e RNF02 da AF) | AF | Disponibilidade e Recuperabilidade / R | Outbox + RabbitMQ (fila durável, confirms e DLQ) + worker em container próprio, [ADR-011](adr/ADR-011-retreino-por-fila-com-worker-separado.md) | [`TreinamentoIntegrationTest`](../../src/test/java/org/example/ac1devops/web/TreinamentoIntegrationTest.java) (broker fora do ar); [`test_worker.py`](../../services/ml-service/tests/test_worker.py); [fluxo real](evidencias/rf05-fluxo-real.txt): `202` com o worker e com o broker parados, e `CONCLUIDO` ao voltarem; [contrato](contratos-rf05.md) | **Atendido** em uma réplica; sem alerta de DLQ |
 
 ---
 
@@ -1997,6 +1997,18 @@ C4Container
 
 ### 9. Evidência
 
+A evidência do RF05 e do RNF02 são os **testes automatizados**, que rodam a cada push no CI do GitHub e no Jenkins:
+
+- **Core:** `TreinamentoIntegrationTest` (pedido aceito com o broker fora do ar de verdade, porta 1, e transições de
+  status pelo contrato JSON), `TreinamentoOutboxRelayTest`, `RabbitPublicadorTest` e `CicloDoTreinamentoTest`, com o
+  gate de 100% de linhas e branches do JaCoCo;
+- **ArchUnit** (`ModularArchitectureTest`): só o adapter `amqp` de `treinamentos` conhece o RabbitMQ, e nenhum outro
+  módulo depende de `treinamentos`;
+- **pytest do worker** (`test_worker.py`): ack só depois do status, DLQ em falha e mensagem ilegível, contrato JSON.
+
+Não há prints. A execução no `docker compose` abaixo foi feita uma vez, como conferência, e pode ser repetida pelo
+roteiro opcional.
+
 | Verificação | Resultado |
 |---|---|
 | Worker parado | `POST` `202` com `PENDENTE`; 2 mensagens em `ml.training.requests`, 0 consumidores |
@@ -2006,9 +2018,10 @@ C4Container
 
 Saída completa: [`rf05-fluxo-real.txt`](evidencias/rf05-fluxo-real.txt).
 
-#### Roteiro manual
+#### Roteiro opcional para reproduzir manualmente
 
-Comandos em PowerShell, na raiz do projeto. Usa as portas 8080 (Core), 8081 (gateway), 15672 (painel do RabbitMQ) e
+Não faz parte da evidência; serve para quem quiser ver o fluxo rodando. Comandos em PowerShell, na raiz do projeto.
+Usa as portas 8080 (Core), 8081 (gateway), 15672 (painel do RabbitMQ) e
 5433 (PostgreSQL). Na primeira vez, o `--build` leva alguns minutos.
 
 ```powershell
@@ -2016,27 +2029,27 @@ Comandos em PowerShell, na raiz do projeto. Usa as portas 8080 (Core), 8081 (gat
 docker compose up -d --build --wait postgres rabbitmq ml-service ml-worker app gateway
 docker compose stop ml-worker
 
-# Pedido com o worker parado: 202 e PENDENTE (print rf05-01)
+# Pedido com o worker parado: 202 e PENDENTE
 $r = curl.exe -s -i -X POST http://localhost:8080/modelos/treinamentos; $r
 $id = ($r[-1] | ConvertFrom-Json).id; "Treinamento $id"
 Invoke-RestMethod "http://localhost:8080/modelos/treinamentos/$id" | Format-List id,status,versao,solicitadoEm,iniciadoEm
 
-# A mensagem esta na fila duravel, sem consumidor (print rf05-02)
+# A mensagem esta na fila duravel, sem consumidor
 # Abra http://localhost:15672/#/queues (usuario e senha: ac1devops) ou:
 docker exec ac1devops-rabbitmq rabbitmqctl list_queues name messages consumers
 
-# Sobe o worker de novo e acompanha o status ate CONCLUIDO (print rf05-03)
+# Sobe o worker de novo e acompanha o status ate CONCLUIDO
 docker compose start ml-worker
 do { Start-Sleep 2; $t = Invoke-RestMethod "http://localhost:8080/modelos/treinamentos/$id"; "$(Get-Date -Format T) $($t.status)" } until ($t.status -in 'CONCLUIDO','FALHOU')
 $t | Format-List id,status,versao,metricas,erro,iniciadoEm,finalizadoEm
 docker logs ac1devops-ml-worker --tail 4
 
-# Em ate 10 s, a API usa a versao nova, sem reiniciar (print rf05-04)
+# Em ate 10 s, a API usa a versao nova, sem reiniciar
 Start-Sleep 10
 curl.exe -s http://localhost:8081/ml/health; ""
 docker logs ac1devops-ml-service 2>&1 | Select-String "Modelo trocado" | Select-Object -Last 1
 
-# Opcional, RNF02 com o broker fora do ar: 202, Core UP e mensagem PENDENTE na outbox (print rf05-05)
+# Opcional, RNF02 com o broker fora do ar: 202, Core UP e mensagem PENDENTE na outbox
 docker compose stop rabbitmq
 curl.exe -s -w "`nHTTP %{http_code} em %{time_total}s`n" -X POST http://localhost:8080/modelos/treinamentos
 curl.exe -s http://localhost:8080/actuator/health; ""
@@ -2049,16 +2062,6 @@ Start-Sleep 60; Invoke-RestMethod http://localhost:8080/modelos/treinamentos | S
 # Ao terminar:
 docker compose stop gateway app ml-worker ml-service rabbitmq
 ```
-
-Prints a tirar (em `evidencias/img/`):
-
-| Print | O que mostrar |
-|---|---|
-| `rf05-01-post-202-worker-parado.png` | `HTTP/1.1 202`, `Location` e o corpo com `PENDENTE`, logo depois do `docker compose stop ml-worker` |
-| `rf05-02-fila-sem-consumidor.png` | Painel do RabbitMQ (aba *Queues*): `ml.training.requests` com mensagem *Ready* e 0 consumidores, e as DLQs |
-| `rf05-03-status-concluido.png` | O laço indo de `PENDENTE` a `CONCLUIDO`, com `metricas` e as datas, e o log do worker |
-| `rf05-04-health-nova-versao.png` | `GET /ml/health` com `modelVersion: logreg-sintetico-t<id>` e o log `Modelo trocado de ... para ...` |
-| `rf05-05-broker-fora-202.png` | Opcional: `202` com o RabbitMQ parado, `status: UP` e a linha `PENDENTE` da outbox com o erro |
 
 #### Limites desta evidência
 
