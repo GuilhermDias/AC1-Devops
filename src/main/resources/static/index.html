@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
     <meta charset="UTF-8" />
-    <title>Educação Continuada Gamificada</title>
+    <title>EDUCAI — Educação Continuada Gamificada</title>
     <script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
     <style>
         body { font-family: Arial, sans-serif; background: #f4f6f8; padding: 24px; }
@@ -26,7 +26,7 @@
 </head>
 <body>
 <div id="app" class="box">
-    <h1>Educação Continuada Gamificada</h1>
+    <h1>EDUCAI — Educação Continuada Gamificada</h1>
     <p>Sistema de XP e níveis (US1–US4): Bronze (0–99), Prata (100–299), Ouro (300–699), Diamante (700+).</p>
 
     <div class="abas">
@@ -34,6 +34,7 @@
         <button :class="{ ativa: aba === 'colaboradores' }" @click="abrir('colaboradores')">Colaboradores</button>
         <button :class="{ ativa: aba === 'cursos' }" @click="abrir('cursos')">Cursos</button>
         <button :class="{ ativa: aba === 'competencias' }" @click="abrir('competencias')">Competências</button>
+        <button :class="{ ativa: aba === 'treinamentos' }" @click="abrir('treinamentos')">Treinamentos</button>
     </div>
 
     <section v-if="aba === 'alunos'">
@@ -206,6 +207,33 @@
         </div>
         <p v-else-if="avaliacao.colaboradorId && !erro" role="status">Colaborador ainda sem avaliação de competência.</p>
     </section>
+
+    <section v-if="aba === 'treinamentos'">
+        <h2>Treinamentos do modelo</h2>
+        <p>O pedido é aceito mesmo com o serviço de ML fora do ar: fica PENDENTE até o worker voltar.
+            A lista é atualizada a cada 3 segundos.</p>
+        <button :disabled="enviando" @click="solicitarTreinamento">Solicitar treinamento</button>
+        <p v-if="erro" class="erro" role="alert">{{ erro }}</p>
+        <p role="status">{{ aviso }}</p>
+        <p v-if="erroTreinamentos" class="erro" role="alert">Não foi possível atualizar a lista: {{ erroTreinamentos }}</p>
+        <table>
+            <thead>
+            <tr><th>Id</th><th>Versão</th><th>Status</th><th>Acurácia</th><th>Solicitado em</th><th>Iniciado em</th><th>Finalizado em</th></tr>
+            </thead>
+            <tbody>
+            <tr v-for="t in treinamentos" :key="t.id">
+                <td>{{ t.id }}</td>
+                <td>{{ t.versao }}</td>
+                <td><span class="nivel">{{ t.status }}</span><div v-if="t.erro" class="erro">{{ t.erro }}</div></td>
+                <td>{{ t.metricas ? (t.metricas.acuracia * 100).toFixed(2) + '%' : '—' }}</td>
+                <td>{{ dataHora(t.solicitadoEm) }}</td>
+                <td>{{ dataHora(t.iniciadoEm) }}</td>
+                <td>{{ dataHora(t.finalizadoEm) }}</td>
+            </tr>
+            <tr v-if="!treinamentos.length"><td colspan="7">Nenhum treinamento solicitado.</td></tr>
+            </tbody>
+        </table>
+    </section>
 </div>
 <script>
 const { createApp } = Vue;
@@ -217,7 +245,8 @@ const AVALIACAO_VAZIA = () => ({
 createApp({
     data() {
         return {
-            apiBase: '',
+            // Porta unica de entrada: o front nunca chama o Core direto (ADR-008).
+            apiBase: 'http://localhost:8081/api',
             mensagem: '',
             alunos: [],
             novoAluno: { name: '' },
@@ -251,7 +280,10 @@ createApp({
             ],
             opcoesColaboradores: [],
             avaliacao: AVALIACAO_VAZIA(),
-            competencia: null
+            competencia: null,
+            treinamentos: [],
+            erroTreinamentos: '',
+            timerTreinamentos: null
         }
     },
     methods: {
@@ -312,6 +344,10 @@ createApp({
             }
         },
         abrir(aba) {
+            clearInterval(this.timerTreinamentos);
+            if (aba === 'treinamentos') {
+                this.timerTreinamentos = setInterval(() => this.listarTreinamentos(), 3000);
+            }
             this.recomendacao = null;
             this.aba = aba;
             this.editando = '';
@@ -322,7 +358,8 @@ createApp({
                 alunos: () => this.listarAlunos(),
                 colaboradores: () => this.listarColaboradores(0),
                 cursos: () => this.listarCursos(),
-                competencias: () => this.listarOpcoesColaboradores()
+                competencias: () => this.listarOpcoesColaboradores(),
+                treinamentos: () => this.listarTreinamentos()
             };
             return this.executar(carregar[aba]);
         },
@@ -399,6 +436,25 @@ createApp({
                     body: JSON.stringify({ anosExperiencia: anosExperiencia === '' ? null : Number(anosExperiencia), notas })
                 });
             });
+        },
+        /** RF05: uma falha na atualizacao periodica aparece na tela, e a proxima volta tenta de novo. */
+        async listarTreinamentos() {
+            try {
+                this.treinamentos = await this.request('/modelos/treinamentos');
+                this.erroTreinamentos = '';
+            } catch (e) {
+                this.erroTreinamentos = e.message;
+            }
+        },
+        solicitarTreinamento() {
+            return this.executar(async () => {
+                const pedido = await this.request('/modelos/treinamentos', { method: 'POST', body: '{}' });
+                this.aviso = 'Treinamento ' + pedido.id + ' solicitado (' + pedido.status + ')';
+                await this.listarTreinamentos();
+            });
+        },
+        dataHora(instante) {
+            return instante ? new Date(instante).toLocaleString('pt-BR') : '—';
         },
         historico(aluno) {
             if (!aluno.levelUpEvents || aluno.levelUpEvents.length === 0) return '—';
