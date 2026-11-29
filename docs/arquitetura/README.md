@@ -2002,7 +2002,7 @@ C4Container
 | Worker parado | `POST` `202` com `PENDENTE`; 2 mensagens em `ml.training.requests`, 0 consumidores |
 | Worker de volta | `CONCLUIDO` com acurácia 0,9733 em cerca de 0,1 s; `GET /health` foi de `logreg-sintetico-v1` para `logreg-sintetico-t2` sem reiniciar |
 | RabbitMQ parado | `202` em 0,17 s, Core `UP`, outbox `PENDENTE` com o erro; com o broker de volta, publicada na 4ª tentativa e `CONCLUIDO` |
-| Testes | 356 no Core (100% de linhas e branches): `TreinamentoIntegrationTest` (broker fora do ar de verdade, porta 1), `TreinamentoOutboxRelayTest`, `RabbitPublicadorTest`, `CicloDoTreinamentoTest`; 15 do worker no pytest (`test_worker.py`), no CI e no Jenkins |
+| Testes | 357 no Core (100% de linhas e branches no último `verify` completo): `TreinamentoIntegrationTest` (broker fora do ar de verdade, porta 1), `TreinamentoOutboxRelayTest`, `RabbitPublicadorTest`, `CicloDoTreinamentoTest`; 15 do worker no pytest (`test_worker.py`), no CI e no Jenkins |
 
 Saída completa: [`rf05-fluxo-real.txt`](evidencias/rf05-fluxo-real.txt).
 

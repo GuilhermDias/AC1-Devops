@@ -82,7 +82,7 @@ com Docker Desktop. Saída completa em [`rf05-fluxo-real.txt`](../evidencias/rf0
 | Worker parado | `POST` respondeu `202` com `PENDENTE`; 2 mensagens esperando em `ml.training.requests`, com 0 consumidores |
 | Worker de volta | Os dois treinos foram a `CONCLUIDO` (acurácia 0,9733) em cerca de 0,1 s cada; `GET /health` passou de `logreg-sintetico-v1` para `logreg-sintetico-t2` sem reiniciar |
 | **RabbitMQ parado** | `POST` respondeu `202` em 0,17 s, o Core continuou `UP`, e a outbox ficou `PENDENTE` com `Connect timed out`. Com o broker de volta, a mensagem saiu na 4ª tentativa e o treino chegou a `CONCLUIDO` |
-| Testes | 356 no Core, com 100% de linhas e branches; 15 do worker no pytest (60 no ml-service) |
+| Testes | 357 no Core, com 100% de linhas e branches no último `verify` completo; 15 do worker no pytest (60 no ml-service) |
 
 ## Consequências e trade-offs
 
