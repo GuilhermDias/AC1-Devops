@@ -6,12 +6,14 @@ import ColaboradoresPage from './pages/ColaboradoresPage.js';
 import CursosPage from './pages/CursosPage.js';
 import CompetenciasPage from './pages/CompetenciasPage.js';
 import RecomendacoesPage from './pages/RecomendacoesPage.js';
+import TreinamentosPage from './pages/TreinamentosPage.js';
 
 const PAGES = [
     { path: '/colaboradores', label: 'Colaboradores', icon: 'Users', component: ColaboradoresPage },
     { path: '/cursos', label: 'Cursos', icon: 'BookOpen', component: CursosPage },
     { path: '/competencias', label: 'Competências', icon: 'Gauge', component: CompetenciasPage },
-    { path: '/recomendacoes', label: 'Recomendações', icon: 'Lightbulb', component: RecomendacoesPage }
+    { path: '/recomendacoes', label: 'Recomendações', icon: 'Lightbulb', component: RecomendacoesPage },
+    { path: '/treinamentos', label: 'Treinamentos', icon: 'Cpu', component: TreinamentosPage }
 ];
 
 const parseHash = () => {
