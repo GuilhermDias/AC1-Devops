@@ -4,10 +4,12 @@ import EmptyState from './components/EmptyState.js';
 import Toast from './components/Toast.js';
 import ColaboradoresPage from './pages/ColaboradoresPage.js';
 import CursosPage from './pages/CursosPage.js';
+import CompetenciasPage from './pages/CompetenciasPage.js';
 
 const PAGES = [
     { path: '/colaboradores', label: 'Colaboradores', icon: 'Users', component: ColaboradoresPage },
-    { path: '/cursos', label: 'Cursos', icon: 'BookOpen', component: CursosPage }
+    { path: '/cursos', label: 'Cursos', icon: 'BookOpen', component: CursosPage },
+    { path: '/competencias', label: 'Competências', icon: 'Gauge', component: CompetenciasPage }
 ];
 
 const parseHash = () => {
