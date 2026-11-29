@@ -2094,7 +2094,15 @@ que o justificasse.
 | [ADR-005](adr/ADR-005-iot-com-mqtt-e-gateway.md) MQTT com gateway | **Sim, se a PoC incluir laboratórios** | É o que tolera a conexão instável. Se a AF não pedir dispositivos, é o primeiro corte: o restante não depende dele. | Segundo broker; TLS e autenticação ficam como pendência |
 | [ADR-006](adr/ADR-006-esteira-unica-e-observabilidade.md) Esteira e observabilidade | **Sim** | Sem ela, nada garante que os ASRs continuem valendo depois da entrega. | Pipelines separados e implantação automática |
 
-**Premissa:** o enunciado da AF não está no repositório. Revisar esta tabela quando o escopo da AF for definido.
+Esta tabela é a síntese da AC2, anterior ao enunciado da AF. As decisões da AF, que a completam ou alteram:
+
+| ADR | Requisitos da AF | O que muda em relação à tabela acima |
+|---|---|---|
+| [ADR-007](adr/ADR-007-arquitetura-hibrida-da-af.md) Arquitetura híbrida | RNF04, RNF05 | Core modular (ADR-001) mais `ml-service`, `ml-worker` e `ia-service` independentes (ADR-003) |
+| [ADR-008](adr/ADR-008-api-gateway-como-porta-unica.md) API Gateway | RNF04, RNF05 | Entrada única em `/api`, `/ml` e `/ia` |
+| [ADR-009](adr/ADR-009-rag-com-spring-ai-e-pgvector.md) RAG no Core | RF03, RNF05 | RAG e LLM entram, no Core; substitui parcialmente o ADR-003 |
+| [ADR-010](adr/ADR-010-classificacao-sincrona-com-modelo-em-memoria.md) Classificação síncrona | RF02, RNF01, RNF04 | Modelo real de ML, com modo degradado |
+| [ADR-011](adr/ADR-011-retreino-por-fila-com-worker-separado.md) Retreino por fila | RF05, RNF02 | O RabbitMQ entra, pelo gatilho B1 do ADR-004 |
 
 ### Pendências antes de um uso real
 
@@ -2247,7 +2255,7 @@ O nível Deployment está no [item 8 do Desafio 6](#desafio-6--cicd-e-observabil
 | **D5** | [`iot`](../../src/main/java/org/example/ac1devops/iot/), [`labs/desafio-5`](../../labs/desafio-5/) | [`d5-fluxo-real.txt`](evidencias/d5-fluxo-real.txt), prints [`d5-*`](evidencias/img/d5-01-eventos-normais.png) |
 | **D6** | [`Jenkinsfile`](../../Jenkinsfile), [`observabilidade`](../../observabilidade/), [`labs/desafio-6`](../../labs/desafio-6/) | [`d6-observabilidade.txt`](evidencias/d6-observabilidade.txt), prints [`d6-*`](evidencias/img/d6-01-jenkins-verde.png) |
 
-As evidências da AC1 (ciclo RED/GREEN/BLUE, Docker, front-end) ficam em [`evidencias/`](../../evidencias/), na raiz, separadas de propósito.
+As evidências da AC1 (ciclo RED/GREEN/BLUE, Docker, front-end) ficam em [`docs/ac1/evidencias/`](../ac1/evidencias/), separadas de propósito.
 
 ### Histórico do CI
 
@@ -2275,7 +2283,7 @@ A equipe de 6 desenvolvedores da RPC2 é a premissa usada nas decisões de arqui
 |---|---|
 | Repositório | <https://github.com/GuilhermDias/AC1-Devops> |
 | Branch da entrega | `feature/b1-architecture-lab` |
-| ADRs | [ADR-001](adr/ADR-001-estilo-arquitetural-core.md), [ADR-002](adr/ADR-002-ports-and-adapters-em-conquistas.md), [ADR-003](adr/ADR-003-servico-python-de-ia.md), [ADR-004](adr/ADR-004-eventos-com-outbox-transacional.md), [ADR-005](adr/ADR-005-iot-com-mqtt-e-gateway.md), [ADR-006](adr/ADR-006-esteira-unica-e-observabilidade.md), [ADR-009](adr/ADR-009-rag-com-spring-ai-e-pgvector.md), [ADR-010](adr/ADR-010-classificacao-sincrona-com-modelo-em-memoria.md), [ADR-011](adr/ADR-011-retreino-por-fila-com-worker-separado.md) |
+| ADRs | [ADR-001](adr/ADR-001-estilo-arquitetural-core.md), [ADR-002](adr/ADR-002-ports-and-adapters-em-conquistas.md), [ADR-003](adr/ADR-003-servico-python-de-ia.md), [ADR-004](adr/ADR-004-eventos-com-outbox-transacional.md), [ADR-005](adr/ADR-005-iot-com-mqtt-e-gateway.md), [ADR-006](adr/ADR-006-esteira-unica-e-observabilidade.md), [ADR-007](adr/ADR-007-arquitetura-hibrida-da-af.md), [ADR-008](adr/ADR-008-api-gateway-como-porta-unica.md), [ADR-009](adr/ADR-009-rag-com-spring-ai-e-pgvector.md), [ADR-010](adr/ADR-010-classificacao-sincrona-com-modelo-em-memoria.md), [ADR-011](adr/ADR-011-retreino-por-fila-com-worker-separado.md) |
 | Esteira | [`Jenkinsfile`](../../Jenkinsfile), [`.github/workflows/ci.yml`](../../.github/workflows/ci.yml) |
 | Observabilidade | [`observabilidade/`](../../observabilidade/) |
 | Laboratórios | [`labs/`](../../labs/) |
