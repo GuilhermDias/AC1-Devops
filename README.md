@@ -170,6 +170,8 @@ piso de cobertura JaCoCo) em todo push e Pull Request.
 | `GET` | `/cursos` | Lista os cursos, por título | `200` |
 | `GET` | `/cursos/{id}` | Consulta um curso | `200`, `404` |
 | `PUT` | `/cursos/{id}` | Atualiza título e recompensa | `200`, `400`, `404` |
+| `POST` | `/colaboradores/{id}/avaliacoes` | Classifica a competência por ML (`anosExperiencia`, `notas`); `degraded: true` indica a regra de referência, usada quando o serviço de ML não responde | `201`, `400`, `404` |
+| `GET` | `/colaboradores/{id}/competencia` | Competência atual (avaliação mais recente) | `200`, `400`, `404` |
 | `GET` | `/ranking?page&size` | Ranking paginado, por XP | `200`, `400` |
 | `GET` | `/ranking/top?n` | Os `n` primeiros colocados | `200`, `400` |
 | `GET` | `/ranking/students/{id}` | Posição de um aluno | `200`, `404` |
@@ -184,6 +186,10 @@ piso de cobertura JaCoCo) em todo push e Pull Request.
 Contratos do RF01 (cadastro e consulta de colaboradores e cursos):
 [`contratos-rf01.md`](docs/arquitetura/contratos-rf01.md).
 
+Contratos do RF02 (classificação de competência por ML, e a interface de retreino para o RF05):
+[`contratos-rf02.md`](docs/arquitetura/contratos-rf02.md). Desempenho sob 300 usuários simultâneos (RNF01):
+[`rnf01-desempenho.md`](docs/arquitetura/rnf01-desempenho.md).
+
 Serviço de IA, na porta 8000 ([`services/ia-service`](services/ia-service/)):
 
 | Método | Caminho | Descrição |
@@ -191,6 +197,13 @@ Serviço de IA, na porta 8000 ([`services/ia-service`](services/ia-service/)):
 | `GET` | `/health` | Saúde do serviço |
 | `POST` | `/recomendacoes` | Recomendação por regra determinística |
 | `POST` | `/assistente` | Assistente com resposta simulada |
+
+Serviço de ML, só na rede do compose e pelo gateway em `/ml` ([`services/ml-service`](services/ml-service/)):
+
+| Método | Caminho | Descrição |
+|---|---|---|
+| `GET` | `/health` | Saúde do serviço e `modelVersion` em uso |
+| `POST` | `/classificar` | Nível de competência pelo modelo scikit-learn carregado em memória |
 
 XP inválido (`amount <= 0`) é ignorado silenciosamente pelo domínio (comportamento testado no
 BLUE) — a API não rejeita com `400`, apenas repassa o estado inalterado.

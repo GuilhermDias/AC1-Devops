@@ -1,12 +1,8 @@
-from fastapi.testclient import TestClient
-
-from app.main import app
-
-client = TestClient(app)
+from app.modelo import MODEL_VERSION
 
 
-def test_health():
+def test_health(client):
     response = client.get("/health")
 
     assert response.status_code == 200
-    assert response.json() == {"status": "ok"}
+    assert response.json() == {"status": "ok", "modelVersion": MODEL_VERSION}

@@ -75,6 +75,8 @@ services:
     environment:
       SPRING_PROFILES_ACTIVE: postgres
       IA_SERVICE_URL: http://ia-service:8000
+      # RF02: sem depends_on de proposito. Sem o ML, a classificacao usa a regra de referencia.
+      ML_SERVICE_URL: http://ml-service:8000
       MQTT_URL: tcp://mosquitto:1883
       # Sem depends_on do Ollama de proposito: sem ele, o RAG responde no modo degradado (ADR-009).
       OLLAMA_BASE_URL: http://ollama:11434
@@ -109,6 +111,12 @@ services:
     build: services/ml-service
     container_name: ac1devops-ml-service
     restart: unless-stopped
+    environment:
+      # A API confere a cada 10 s se o retreino (RF05) publicou um modelo novo no volume, e o troca
+      # sem reiniciar. O worker de treino deve montar o mesmo volume (docs/arquitetura/contratos-rf02.md).
+      ML_RELOAD_INTERVAL: "10"
+    volumes:
+      - ml_modelos:/srv/modelos
     networks:
       - app_net
 
@@ -221,6 +229,7 @@ volumes:
   pgadmin_data:
   rabbitmq_data:
   ollama_data:
+  ml_modelos:
 
 networks:
   app_net:

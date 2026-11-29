@@ -1,0 +1,15 @@
+# RNF01, cenario C: 300 usuarios simultaneos, pausa media de 1 s, servico de ML FORA DO AR (docker stop)
+# 2026-11-28 19:00:58 -0300 | comando: python labs/rnf01/carga_classificacao.py 90 300 1
+# Core, ml-service e gateway no docker compose; Postgres 16 + pgvector; macOS, Docker Desktop
+50 colaboradores de teste criados (execucao bc181df9)
+300 usuarios, rampa de 10 s, 90 s de medicao, pausa media de 1.0 s, base http://localhost:8081/api
+26769 classificacoes medidas, 297 req/s
+latencia: mediana 3 ms, p95 5 ms, p99 9 ms, maxima 224 ms
+erros: 0
+modo degradado: 26769 (100.0%)
+RNF01 (p95 <= 2000 ms, sem erros): PASSOU
+
+# Alertas no Prometheus durante a carga (consulta a cada 5 s em /api/v1/alerts, mudancas de estado):
+# 19:01:03 []
+# 19:01:44 ['ClassificacaoEmModoDegradado=pending']
+# 19:02:14 ['ClassificacaoEmModoDegradado=firing']

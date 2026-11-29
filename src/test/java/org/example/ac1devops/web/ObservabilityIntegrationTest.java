@@ -31,11 +31,13 @@ class ObservabilityIntegrationTest {
 
     private final ObjectMapper objectMapper = new ObjectMapper();
 
-    /** Porta fechada: a chamada ao servico de IA falha na hora, e a recomendacao degrada. */
+    /** Portas fechadas: as chamadas aos servicos de IA e de ML falham na hora, e as respostas degradam. */
     @DynamicPropertySource
-    static void iaServiceDown(DynamicPropertyRegistry registry) throws Exception {
+    static void iaEMlServiceDown(DynamicPropertyRegistry registry) throws Exception {
         try (ServerSocket socket = new ServerSocket(0)) {
-            registry.add("ia.service.url", () -> "http://localhost:" + socket.getLocalPort());
+            String closed = "http://localhost:" + socket.getLocalPort();
+            registry.add("ia.service.url", () -> closed);
+            registry.add("ml.service.url", () -> closed);
         }
     }
 
@@ -49,6 +51,8 @@ class ObservabilityIntegrationTest {
             get(client, "/ranking/top?n=3");
             get(client, "/ranking/students/" + id);
             get(client, "/recomendacoes/students/" + id);
+            post(client, "/colaboradores/" + id + "/avaliacoes",
+                    "{\"anosExperiencia\":3,\"notas\":{\"tecnica\":3,\"comunicacao\":3,\"colaboracao\":3,\"autonomia\":3}}");
 
             await().atMost(Duration.ofSeconds(10)).untilAsserted(() -> {
                 HttpResponse<String> metrics = get(client, "/actuator/prometheus");
@@ -61,7 +65,9 @@ class ObservabilityIntegrationTest {
                         .contains("operation=\"top\"")
                         .contains("ia_recommendations_total{outcome=\"fallback\"")
                         .contains("outbox_events{status=\"DELIVERED\"")
-                        .contains("conquistas_badges_awarded_total");
+                        .contains("conquistas_badges_awarded_total")
+                        .contains("competencia_classificacao_seconds_bucket{outcome=\"fallback\"")
+                        .contains("uri=\"/colaboradores/{id}/avaliacoes\"");
             });
         }
     }

@@ -20,6 +20,8 @@
         .recomendacao blockquote { margin: 0 0 12px; padding: 8px 12px; border-left: 3px solid #1a5fb4; background: #f4f6f8; }
         .trecho { white-space: pre-line; margin: 4px 0 0; }
         .nivel { font-weight: bold; }
+        .notas { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+        .resultado { background: #eef3fb; padding: 12px 16px; border-radius: 8px; margin-top: 12px; }
     </style>
 </head>
 <body>
@@ -31,6 +33,7 @@
         <button :class="{ ativa: aba === 'alunos' }" @click="abrir('alunos')">Alunos e XP</button>
         <button :class="{ ativa: aba === 'colaboradores' }" @click="abrir('colaboradores')">Colaboradores</button>
         <button :class="{ ativa: aba === 'cursos' }" @click="abrir('cursos')">Cursos</button>
+        <button :class="{ ativa: aba === 'competencias' }" @click="abrir('competencias')">Competências</button>
     </div>
 
     <section v-if="aba === 'alunos'">
@@ -169,11 +172,48 @@
             </tbody>
         </table>
     </section>
+
+    <section v-if="aba === 'competencias'">
+        <h2>Avaliar competência</h2>
+        <p>O nível é classificado pelo serviço de ML com as notas, os anos de experiência e o XP atual do colaborador.</p>
+        <form novalidate @submit.prevent="avaliar">
+            <select v-model="avaliacao.colaboradorId" aria-label="Colaborador" @change="consultarCompetencia">
+                <option value="" disabled>Selecione o colaborador</option>
+                <option v-for="c in opcoesColaboradores" :key="c.id" :value="c.id">{{ c.id }} - {{ c.name }} ({{ c.xpTotal }} XP)</option>
+            </select>
+            <input v-model="avaliacao.anosExperiencia" type="number" step="1" min="0" max="60"
+                   placeholder="Anos de experiência (0 a 60)" aria-label="Anos de experiência">
+            <p v-if="erros.anosExperiencia" class="erro">Anos de experiência: {{ erros.anosExperiencia }}</p>
+            <div class="notas">
+                <label v-for="nota in camposNota" :key="nota.nome">{{ nota.rotulo }} (1 a 5)
+                    <select v-model.number="avaliacao.notas[nota.nome]" :aria-label="nota.rotulo">
+                        <option v-for="n in 5" :key="n" :value="n">{{ n }}</option>
+                    </select>
+                </label>
+            </div>
+            <template v-for="nota in camposNota" :key="'erro-' + nota.nome">
+                <p v-if="erros['notas.' + nota.nome]" class="erro">{{ nota.rotulo }}: {{ erros['notas.' + nota.nome] }}</p>
+            </template>
+            <button :disabled="enviando || !avaliacao.colaboradorId">Avaliar</button>
+        </form>
+        <p v-if="erro" class="erro" role="alert">{{ erro }}</p>
+
+        <div v-if="competencia" class="resultado" role="status">
+            <p>Nível de competência: <span class="nivel">{{ competencia.nivel }}</span>
+                <span v-if="competencia.confianca !== null"> — confiança de {{ (competencia.confianca * 100).toFixed(1) }}%</span></p>
+            <p>Classificado por <code>{{ competencia.modelVersion }}</code> em {{ new Date(competencia.avaliadoEm).toLocaleString('pt-BR') }}</p>
+            <p v-if="competencia.degraded" class="erro">Serviço de ML indisponível: nível calculado pela regra de referência, sem confiança.</p>
+        </div>
+        <p v-else-if="avaliacao.colaboradorId && !erro" role="status">Colaborador ainda sem avaliação de competência.</p>
+    </section>
 </div>
 <script>
 const { createApp } = Vue;
 const COLABORADOR_VAZIO = { name: '', email: '', cargo: '', area: '' };
 const CURSO_VAZIO = { courseId: '', title: '', xpReward: '' };
+const AVALIACAO_VAZIA = () => ({
+    colaboradorId: '', anosExperiencia: '', notas: { tecnica: 3, comunicacao: 3, colaboracao: 3, autonomia: 3 }
+});
 createApp({
     data() {
         return {
@@ -202,7 +242,16 @@ createApp({
             formCurso: { ...CURSO_VAZIO },
             editando: '',
             recomendando: '',
-            recomendacao: null
+            recomendacao: null,
+            camposNota: [
+                { nome: 'tecnica', rotulo: 'Técnica' },
+                { nome: 'comunicacao', rotulo: 'Comunicação' },
+                { nome: 'colaboracao', rotulo: 'Colaboração' },
+                { nome: 'autonomia', rotulo: 'Autonomia' }
+            ],
+            opcoesColaboradores: [],
+            avaliacao: AVALIACAO_VAZIA(),
+            competencia: null
         }
     },
     methods: {
@@ -214,7 +263,7 @@ createApp({
             const text = await response.text();
             if (!response.ok) {
                 const body = text ? JSON.parse(text) : {};
-                throw Object.assign(new Error(body.message || 'Erro'), { errors: body.errors || {} });
+                throw Object.assign(new Error(body.message || 'Erro'), { errors: body.errors || {}, status: response.status });
             }
             return text ? JSON.parse(text) : null;
         },
@@ -267,10 +316,13 @@ createApp({
             this.aba = aba;
             this.editando = '';
             this.formCurso = { ...CURSO_VAZIO };
+            this.avaliacao = AVALIACAO_VAZIA();
+            this.competencia = null;
             const carregar = {
                 alunos: () => this.listarAlunos(),
                 colaboradores: () => this.listarColaboradores(0),
-                cursos: () => this.listarCursos()
+                cursos: () => this.listarCursos(),
+                competencias: () => this.listarOpcoesColaboradores()
             };
             return this.executar(carregar[aba]);
         },
@@ -323,6 +375,29 @@ createApp({
                 this.formCurso = { ...CURSO_VAZIO };
                 this.aviso = 'Curso ' + salvo.courseId + ' salvo';
                 await this.listarCursos();
+            });
+        },
+        async listarOpcoesColaboradores() {
+            this.opcoesColaboradores = (await this.request('/colaboradores?size=100&page=0')).items;
+        },
+        /** Mostra a avaliacao mais recente; o 404 de quem ainda nao foi avaliado nao e erro na tela. */
+        consultarCompetencia() {
+            this.competencia = null;
+            return this.executar(async () => {
+                try {
+                    this.competencia = await this.request('/colaboradores/' + this.avaliacao.colaboradorId + '/competencia');
+                } catch (e) {
+                    if (e.status !== 404) throw e;
+                }
+            });
+        },
+        avaliar() {
+            return this.executar(async () => {
+                const { colaboradorId, anosExperiencia, notas } = this.avaliacao;
+                this.competencia = await this.request('/colaboradores/' + colaboradorId + '/avaliacoes', {
+                    method: 'POST',
+                    body: JSON.stringify({ anosExperiencia: anosExperiencia === '' ? null : Number(anosExperiencia), notas })
+                });
             });
         },
         historico(aluno) {

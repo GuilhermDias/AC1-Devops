@@ -1,0 +1,10 @@
+# RNF01, cenario B: saturacao, 300 usuarios sem pausa, ML no ar
+# 2026-11-28 18:59:38 -0300 | comando: python labs/rnf01/carga_classificacao.py 60 300 0
+# Core, ml-service e gateway no docker compose; Postgres 16 + pgvector; macOS, Docker Desktop
+50 colaboradores de teste criados (execucao 8b3ead49)
+300 usuarios, rampa de 10 s, 60 s de medicao, pausa media de 0.0 s, base http://localhost:8081/api
+48661 classificacoes medidas, 811 req/s
+latencia: mediana 365 ms, p95 665 ms, p99 883 ms, maxima 1819 ms
+erros: 0
+modo degradado: 0 (0.0%)
+RNF01 (p95 <= 2000 ms, sem erros): PASSOU

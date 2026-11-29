@@ -3,6 +3,7 @@ package org.example.ac1devops.web;
 import java.util.Map;
 import java.util.TreeMap;
 import java.util.stream.Collectors;
+import org.example.ac1devops.competencias.api.CompetenciaNotFoundException;
 import org.example.ac1devops.cursos.api.CourseAlreadyExistsException;
 import org.example.ac1devops.cursos.api.CourseEventNotFoundException;
 import org.example.ac1devops.cursos.api.CourseNotFoundException;
@@ -24,7 +25,7 @@ import org.springframework.web.method.annotation.HandlerMethodValidationExceptio
 public class ApiExceptionHandler {
 
     @ExceptionHandler({StudentNotFoundException.class, ColaboradorNotFoundException.class,
-            CourseNotFoundException.class, CourseEventNotFoundException.class})
+            CourseNotFoundException.class, CourseEventNotFoundException.class, CompetenciaNotFoundException.class})
     public ResponseEntity<Map<String, String>> handleNotFound(RuntimeException exception) {
         return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("message", exception.getMessage()));
     }
