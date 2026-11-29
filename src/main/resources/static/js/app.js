@@ -1,6 +1,7 @@
 import { computed, createApp, nextTick, ref } from 'vue';
 import AppShell from './components/AppShell.js';
 import EmptyState from './components/EmptyState.js';
+import Toast from './components/Toast.js';
 
 const PAGES = [
 ];
@@ -11,7 +12,7 @@ const parseHash = () => {
 };
 
 const App = {
-    components: { AppShell, EmptyState },
+    components: { AppShell, EmptyState, Toast },
     setup() {
         const route = ref(parseHash());
         const page = computed(() => PAGES.find(p => p.path === route.value.path));
@@ -33,7 +34,8 @@ const App = {
                 O endereço não corresponde a nenhuma página.
                 <template #action><a class="btn" href="#/colaboradores">Ir para Colaboradores</a></template>
             </EmptyState>
-        </AppShell>`
+        </AppShell>
+        <Toast />`
 };
 
 createApp(App).mount('#app');
