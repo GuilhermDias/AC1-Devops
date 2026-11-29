@@ -1,0 +1,161 @@
+AF - Fluxo completo pelo API Gateway (http://localhost:8081)
+Executado em 2026-11-29, em um Mac com Docker Desktop (10 CPUs, 7,7 GB para o Docker).
+
+Como subiu: docker compose up --build, com -d, projeto af-e2e, volumes novos (criados em 22:16:39Z, secao 0) e um
+arquivo extra que so troca os container_name, para nao tocar nos dados locais ja existentes. Os modelos do Ollama
+foram baixados nesta subida. As imagens base e o cache de build ja estavam na maquina.
+
+Resultado: 9 de 9 containers healthy; RF01, RF02, RF03, RF05 e RNF02 verificados pela 8081.
+
+Observacoes:
+1. A PRIMEIRA recomendacao por RAG (secao 3) DEGRADOU: passou do limite de 60 s porque o Ollama ainda carregava os
+   modelos recem-baixados (o primeiro embedding levou 49 s). O modo degradado respondeu como previsto no ADR-009.
+   Com os modelos carregados, 4 de 4 pedidos responderam em 5,6 a 6,9 s com degraded=false; o ultimo esta na secao 8.
+2. O treino dura dezenas de milissegundos: EM_ANDAMENTO nao aparece numa consulta por segundo. O log do worker e
+   iniciadoEm mostram que ele passou por esse estado.
+3. Na secao 9, o worker saiu com socket.gaierror (o nome do broker some do DNS quando o container para), e o
+   restart do compose o recuperou (5 reinicios). O unhealthy dessa secao pode vir da saida do processo, e nao do
+   healthcheck. O comando do healthcheck foi testado a parte: exit 0 no worker conectado e exit 1 em um container sem
+   conexao com o broker.
+
+=== [19:17:38] 0. Estado inicial: volumes e containers
+af-e2e_ml_modelos criado em 2026-11-29T22:16:39Z
+af-e2e_ollama_data criado em 2026-11-29T22:16:39Z
+af-e2e_pgadmin_data criado em 2026-11-29T22:16:39Z
+af-e2e_postgres_data criado em 2026-11-29T22:16:39Z
+af-e2e_rabbitmq_data criado em 2026-11-29T22:16:39Z
+af-e2e-app	Up 53 seconds (healthy)
+af-e2e-gateway	Up 59 seconds (healthy)
+af-e2e-ia-service	Up 58 seconds (healthy)
+af-e2e-ml-service	Up 59 seconds (healthy)
+af-e2e-ml-worker	Up 53 seconds (healthy)
+af-e2e-ollama	Up 59 seconds (healthy)
+af-e2e-pgadmin	Up 53 seconds (healthy)
+af-e2e-postgres	Up 58 seconds (healthy)
+af-e2e-rabbitmq	Up 58 seconds (healthy)
+
+=== [19:17:38] 1. RF01: cadastrar curso e colaborador
+$ POST http://localhost:8081/api/cursos {"courseId":"e2e-kubernetes","title":"Kubernetes Essencial (E2E)","xpReward":120}
+HTTP 201 em 0.268760s
+{"courseId":"e2e-kubernetes","title":"Kubernetes Essencial (E2E)","xpReward":120}
+$ POST http://localhost:8081/api/colaboradores {"name":"Colaborador Teste E2E","email":"e2e@example.com","cargo":"Analista de Qualidade","area":"Tecnologia"}
+HTTP 201 em 0.047487s
+{"id":1,"name":"Colaborador Teste E2E","email":"e2e@example.com","cargo":"Analista de Qualidade","area":"Tecnologia","xpTotal":0,"level":"BRONZE"}
+$ GET http://localhost:8081/api/colaboradores/1 
+HTTP 200 em 0.014944s
+{"id":1,"name":"Colaborador Teste E2E","email":"e2e@example.com","cargo":"Analista de Qualidade","area":"Tecnologia","xpTotal":0,"level":"BRONZE"}
+$ GET http://localhost:8081/api/cursos/e2e-kubernetes 
+HTTP 200 em 0.009543s
+{"courseId":"e2e-kubernetes","title":"Kubernetes Essencial (E2E)","xpReward":120}
+
+=== [19:17:39] 2. RF02: classificar a competencia (Core -> ml-service)
+$ POST http://localhost:8081/api/colaboradores/1/avaliacoes {"anosExperiencia":8,"notas":{"tecnica":4,"comunicacao":4,"colaboracao":4,"autonomia":4}}
+HTTP 201 em 0.040921s
+{"colaboradorId":1,"nivel":"INTERMEDIARIO","confianca":0.9694,"modelVersion":"logreg-sintetico-v1","degraded":false,"avaliadoEm":"2026-11-29T22:17:39.516650Z"}
+$ GET http://localhost:8081/api/colaboradores/1/competencia 
+HTTP 200 em 0.009071s
+{"colaboradorId":1,"nivel":"INTERMEDIARIO","confianca":0.9694,"modelVersion":"logreg-sintetico-v1","degraded":false,"avaliadoEm":"2026-11-29T22:17:39.516650Z"}
+
+=== [19:17:39] 3. RF03: recomendar cursos por RAG (Core -> pgvector e Ollama)
+$ POST http://localhost:8081/api/rag/ingestao 
+HTTP 200 em 5.211750s
+{"documentos":4,"trechos":22}
+$ POST http://localhost:8081/api/colaboradores/1/recomendacoes-rag 
+HTTP 200 em 60.236851s
+{"colaboradorId":1,"cursosRecomendados":[{"courseId":"fundamentos-git","title":"Fundamentos de Git"},{"courseId":"testes-unitarios","title":"Testes Unitarios"},{"courseId":"docker-essencial","title":"Docker Essencial"}],"justificativa":"Recomendacao personalizada indisponivel no momento: estes sao os cursos mais populares.","fontes":[],"degraded":true}
+
+=== [19:18:45] 4. RNF02: worker parado, pedido de treino aceito
+$ GET http://localhost:8081/ml/health 
+HTTP 200 em 0.049776s
+{"status":"ok","modelVersion":"logreg-sintetico-v1"}
+$ docker stop af-e2e-ml-worker
+af-e2e-ml-worker
+$ POST http://localhost:8081/api/modelos/treinamentos {}
+HTTP 202 em 0.059401s
+{"id":1,"status":"PENDENTE","versao":"logreg-sintetico-t1","amostras":3000,"semente":42,"metricas":null,"erro":null,"solicitadoEm":"2026-11-29T22:18:48.423097Z","iniciadoEm":null,"finalizadoEm":null}
+(8 s depois)
+$ GET http://localhost:8081/api/modelos/treinamentos/1 
+HTTP 200 em 0.033482s
+{"id":1,"status":"PENDENTE","versao":"logreg-sintetico-t1","amostras":3000,"semente":42,"metricas":null,"erro":null,"solicitadoEm":"2026-11-29T22:18:48.423097Z","iniciadoEm":null,"finalizadoEm":null}
+name	messages	consumers
+ml.training.requests	1	0
+ml.training.requests.dlq	0	0
+ml.training.status	0	1
+ml.training.status.dlq	0	0
+
+=== [19:18:56] 5. RF05: worker religado, treino chega a CONCLUIDO
+$ docker start af-e2e-ml-worker
+af-e2e-ml-worker
+19:18:57 PENDENTE
+19:18:58 CONCLUIDO
+$ GET http://localhost:8081/api/modelos/treinamentos 
+HTTP 200 em 0.037693s
+[{"id":1,"status":"CONCLUIDO","versao":"logreg-sintetico-t1","amostras":3000,"semente":42,"metricas":{"acuracia":0.9733,"amostras":3000},"erro":null,"solicitadoEm":"2026-11-29T22:18:48.423097Z","iniciadoEm":"2026-11-29T22:18:57.477125Z","finalizadoEm":"2026-11-29T22:18:57.500957Z"}]
+INFO:     pika.adapters.blocking_connection: Created channel=1
+INFO:     app.worker: Aguardando solicitacoes em ml.training.requests
+INFO:     app.worker: Treinamento 1 iniciado (versao logreg-sintetico-t1, 3000 amostras)
+INFO:     app.worker: Treinamento 1 concluido: {'acuracia': 0.9733, 'amostras': 3000}
+
+name	messages	consumers
+ml.training.requests	0	1
+ml.training.requests.dlq	0	0
+ml.training.status	0	1
+ml.training.status.dlq	0	0
+(12 s depois: a API recarrega o modelo sem reiniciar)
+$ GET http://localhost:8081/ml/health 
+HTTP 200 em 0.027308s
+{"status":"ok","modelVersion":"logreg-sintetico-t1"}
+
+=== [19:19:10] 6. CORS no gateway (origem do front e outra origem)
+$ OPTIONS /api/modelos/treinamentos, Origin: http://localhost:8080
+HTTP/1.1 200 OK
+Access-Control-Allow-Origin: http://localhost:8080
+Access-Control-Allow-Methods: GET,POST,PUT
+Access-Control-Allow-Headers: content-type
+$ OPTIONS /api/modelos/treinamentos, Origin: http://outro.example
+HTTP/1.1 403 Forbidden
+
+=== [19:19:10] 7. Estado final
+af-e2e-app	Up 2 minutes (healthy)
+af-e2e-gateway	Up 2 minutes (healthy)
+af-e2e-ia-service	Up 2 minutes (healthy)
+af-e2e-ml-service	Up 2 minutes (healthy)
+af-e2e-ml-worker	Up 23 seconds (healthy)
+af-e2e-ollama	Up 2 minutes (healthy)
+af-e2e-pgadmin	Up 2 minutes (healthy)
+af-e2e-postgres	Up 2 minutes (healthy)
+af-e2e-rabbitmq	Up 2 minutes (healthy)
+
+=== [19:19:59] 8. RF03 de novo, com os modelos ja carregados no Ollama
+$ POST http://localhost:8081/api/colaboradores/1/recomendacoes-rag 
+HTTP 200 em 6.589870s
+{"colaboradorId":1,"cursosRecomendados":[{"courseId":"logica-programacao","title":"Logica de Programacao"},{"courseId":"fundamentos-git","title":"Fundamentos de Git"},{"courseId":"testes-unitarios","title":"Testes Unitarios"}],"justificativa":"O cargo de Analista de Qualidade, área Tecnologia, BRONZE, trabalha com times de tecnologia, portanto, recomendo cursos que sejam relevantes para essa área, como Lógica de Programação e Fundamentos de Git.","fontes":[{"documento":"catalogo-de-trilhas.md","trecho":"Catálogo de Trilhas - Trilha para Áreas Não Técnicas\nPara colaboradores de Recursos Humanos, Financeiro, Marketing, Comercial e Administrativo que trabalham com times de tecnologia. Cursos, em ordem: Lógica de Programação e Fundamentos de Git."},{"documento":"catalogo-de-trilhas.md","trecho":"Catálogo de Trilhas - Trilha de Qualidade\nPara analistas de qualidade, QA e testadores. Cursos, em ordem: Lógica de Programação, Testes Unitários e Integração e Entrega Contínuas. O foco é automatizar a verificação em cada entrega."}],"degraded":false}
+
+=== [19:20:05] 9. RNF02 com o RabbitMQ parado: pedido aceito, Core de pe
+af-e2e-rabbitmq
+$ POST http://localhost:8081/api/modelos/treinamentos {}
+HTTP 202 em 0.020665s
+{"id":2,"status":"PENDENTE","versao":"logreg-sintetico-t2","amostras":3000,"semente":42,"metricas":null,"erro":null,"solicitadoEm":"2026-11-29T22:20:06.996038Z","iniciadoEm":null,"finalizadoEm":null}
+GET /actuator/health do Core: HTTP 200
+(estado do ml-worker durante a queda: unhealthy; ver a observacao 3)
+af-e2e-rabbitmq
+$ GET http://localhost:8081/api/modelos/treinamentos/2 
+HTTP 200 em 0.012793s
+{"id":2,"status":"CONCLUIDO","versao":"logreg-sintetico-t2","amostras":3000,"semente":42,"metricas":{"acuracia":0.9733,"amostras":3000},"erro":null,"solicitadoEm":"2026-11-29T22:20:06.996038Z","iniciadoEm":"2026-11-29T22:20:27.772685Z","finalizadoEm":"2026-11-29T22:20:27.803844Z"}
+af-e2e-app	Up 3 minutes (healthy)
+af-e2e-gateway	Up 3 minutes (healthy)
+af-e2e-ia-service	Up 3 minutes (healthy)
+af-e2e-ml-service	Up 3 minutes (healthy)
+af-e2e-ml-worker	Up 14 seconds (healthy)
+af-e2e-ollama	Up 3 minutes (healthy)
+af-e2e-pgadmin	Up 3 minutes (healthy)
+af-e2e-postgres	Up 3 minutes (healthy)
+af-e2e-rabbitmq	Up 15 seconds (healthy)
+
+=== 10. Front em navegador real (Chrome headless, http://localhost:8080), aba Treinamentos
+Worker parado, botao "Solicitar treinamento":
+  aviso: Treinamento 3 solicitado (PENDENTE)
+  linha: 3 | logreg-sintetico-t3 | PENDENTE | - | 29/11/2026, 19:20:57 | - | -
+Worker religado, sem recarregar a pagina:
+  linha: 3 | logreg-sintetico-t3 | CONCLUIDO | 97.33% | 29/11/2026, 19:20:57 | 29/11/2026, 19:21:02 | 29/11/2026, 19:21:02
+Todas as chamadas da API foram para localhost:8081. Fora da aba, nenhuma consulta de treinamento em 5 s.

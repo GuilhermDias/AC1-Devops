@@ -116,11 +116,12 @@ Mais: [endpoints](docs/arquitetura/endpoints.md) · [arquitetura e ADRs](docs/ar
 
 - **RF04 (agentes):** fora do escopo.
 - **RNF03 parcial:** nenhum dado pessoal vai para o treino nem para o prompt do LLM, mas não há autenticação nem TLS.
-- **Modelo pequeno no Ollama** (`llama3.2:1b`, em CPU): a recomendação leva dezenas de segundos, e a justificativa pode ser
+- **Modelo pequeno no Ollama** (`llama3.2:1b`, em CPU): a recomendação leva de segundos a dezenas de segundos, e a justificativa pode ser
   genérica ou imprecisa.
 - **PoC sem alta disponibilidade:** uma réplica de cada serviço, na mesma máquina.
 - **Primeira subida lenta:** além do build, o Ollama baixa cerca de 1,6 GB de modelos. Os demais serviços não esperam por ele;
-  até lá, o RAG responde com `degraded: true`.
+  até lá, o RAG responde com `degraded: true`. A primeira recomendação depois do download também pode degradar, enquanto o
+  modelo é carregado; repita o pedido.
 - **Modelo de ML treinado com dados sintéticos:** demonstra a arquitetura, e não serve para decisões reais sobre pessoas.
 
 ---
