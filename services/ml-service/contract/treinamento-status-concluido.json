@@ -1,0 +1,7 @@
+{
+  "treinamentoId": 12,
+  "status": "CONCLUIDO",
+  "versao": "logreg-sintetico-t12",
+  "metricas": { "acuracia": 0.9733, "amostras": 3000 },
+  "erro": null
+}

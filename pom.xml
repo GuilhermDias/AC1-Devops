@@ -104,6 +104,13 @@
             <version>1.2.5</version>
         </dependency>
 
+        <!-- RF05 e RNF02 (ADR-011): solicitacoes de treino e status pelo RabbitMQ, so no adapter amqp de
+             treinamentos. -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-amqp</artifactId>
+        </dependency>
+
         <!-- Metricas em /actuator/prometheus: mostram em execucao se os ASRs continuam valendo (ADR-006). -->
         <dependency>
             <groupId>org.springframework.boot</groupId>

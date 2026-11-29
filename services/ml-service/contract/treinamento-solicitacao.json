@@ -1,0 +1,6 @@
+{
+  "treinamentoId": 12,
+  "versao": "logreg-sintetico-t12",
+  "amostras": 3000,
+  "semente": 42
+}
